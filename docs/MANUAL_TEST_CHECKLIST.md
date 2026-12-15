@@ -8,10 +8,10 @@ multi-monitor DPI, MSI flow).
 
 ## Install and launch
 
-- [ ] Run `src-tauri/target/release/bundle/nsis/Daymark_0.1.0_x64-setup.exe`
+- [ ] Run `src-tauri/target/release/bundle/nsis/Daymark_0.1.1_x64-setup.exe`
       (per-user, no admin required).
 - [ ] Optionally verify the MSI (per-machine, may prompt for admin):
-      `src-tauri/target/release/bundle/msi/Daymark_0.1.0_x64_en-US.msi`.
+      `src-tauri/target/release/bundle/msi/Daymark_0.1.1_x64_en-US.msi`.
 - [ ] Installer completes; desktop and Start Menu shortcuts exist.
 - [ ] Launch Daymark; the widget appears near the top-right of the primary
       monitor on first run.
@@ -107,7 +107,7 @@ below need a human at a Mac.
 
 ## Install and launch
 
-- [ ] Open `src-tauri/target/release/bundle/dmg/Daymark_0.1.0_<arch>.dmg` and
+- [ ] Open `src-tauri/target/release/bundle/dmg/Daymark_0.1.1_<arch>.dmg` and
       drag **Daymark** onto **Applications**.
 - [ ] Because local builds are ad-hoc signed and not notarized, confirm
       Gatekeeper's warning can be bypassed as documented: right-click → Open,

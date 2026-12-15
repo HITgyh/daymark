@@ -252,7 +252,7 @@ const en = {
     "Imports are validated first and automatically create a database backup before anything changes. Data never leaves this computer.",
   "settingsView.about": "About",
   "settingsView.aboutText":
-    "Daymark 0.1.0 — A local-first desktop todo widget.",
+    "Daymark 0.1.1 — A local-first desktop todo widget.",
   "settingsView.importDialogTitle": "Import data",
   "settingsView.importDialogDescription":
     "Choose how to bring in this file. A database backup is created automatically first.",
@@ -508,7 +508,7 @@ const zh: Record<MessageKey, string> = {
   "settingsView.dataFootnote":
     "导入前会先校验并自动创建数据库备份，确认无误后才写入。数据不会离开这台电脑。",
   "settingsView.about": "关于",
-  "settingsView.aboutText": "Daymark 0.1.0 — 本地优先的桌面待办组件。",
+  "settingsView.aboutText": "Daymark 0.1.1 — 本地优先的桌面待办组件。",
   "settingsView.importDialogTitle": "导入数据",
   "settingsView.importDialogDescription":
     "选择如何导入此文件。导入前会自动创建数据库备份。",

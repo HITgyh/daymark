@@ -1,6 +1,6 @@
 [package]
 name = "daymark"
-version = "0.1.0"
+version = "0.1.1"
 description = "Daymark - a lightweight desktop todo widget"
 authors = ["Daymark"]
 edition = "2021"

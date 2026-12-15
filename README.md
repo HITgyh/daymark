@@ -112,7 +112,11 @@ validation and rollback.
 
 CI (`.github/workflows/ci.yml`) runs on `windows-latest` and `macos-latest`:
 `npm ci`, `npm test`, `npm run build`, `cargo test`, `npm run tauri build`, and
-uploads the Windows installers and the macOS DMG as artifacts.
+uploads the Windows installers and the macOS DMG as artifacts. On every push to
+`main`/`master` (and on manual `workflow_dispatch` runs) a final `release` job
+publishes a GitHub Release tagged `v<version>` (from `package.json`) with the
+Windows `.exe`/`.msi` and the macOS `.dmg` attached, updating the existing
+release assets when the version has not changed.
 
 ## Build and install
 
@@ -133,8 +137,8 @@ platforms).
 Outputs:
 
 ```
-src-tauri/target/release/bundle/nsis/Daymark_0.1.0_x64-setup.exe
-src-tauri/target/release/bundle/msi/Daymark_0.1.0_x64_en-US.msi
+src-tauri/target/release/bundle/nsis/Daymark_0.1.1_x64-setup.exe
+src-tauri/target/release/bundle/msi/Daymark_0.1.1_x64_en-US.msi
 ```
 
 - **NSIS (recommended)** — per-user install, creates desktop and Start Menu
@@ -159,8 +163,8 @@ Outputs:
 
 ```
 src-tauri/target/release/bundle/macos/Daymark.app
-src-tauri/target/release/bundle/dmg/Daymark_0.1.0_aarch64.dmg   (Apple Silicon)
-src-tauri/target/release/bundle/dmg/Daymark_0.1.0_x64.dmg       (Intel)
+src-tauri/target/release/bundle/dmg/Daymark_0.1.1_aarch64.dmg   (Apple Silicon)
+src-tauri/target/release/bundle/dmg/Daymark_0.1.1_x64.dmg       (Intel)
 ```
 
 - Open the DMG and drag **Daymark** into **Applications**.
@@ -328,7 +332,7 @@ scripts/                 app icon and menu bar icon generation
   tasks panel, task editor, settings).
 - `npm run build` — **passed**.
 - `npm run tauri build` — **passed**; `Daymark.app` (4.98 MiB, ad-hoc signed,
-  `codesign --verify` passes) and `Daymark_0.1.0_aarch64.dmg` (2.48 MiB)
+  `codesign --verify` passes) and `Daymark_0.1.1_aarch64.dmg` (2.49 MiB)
   produced; the DMG mounts with `Daymark.app` and the `Applications` link.
 - **Smoke test against the built `.app`**:
   - silent start: launch shows no window and the Dock icon is hidden

@@ -101,7 +101,7 @@ export function ManagerSidebar() {
           {t("sidebar.openWidget")}
         </button>
         <p className="px-2.5 pt-2.5 text-[10.5px] text-subtle">
-          Daymark 0.1.0
+          Daymark 0.1.1
         </p>
       </div>
     </aside>
