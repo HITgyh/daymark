@@ -8,6 +8,8 @@ import { WidgetHeader } from "@/components/widget/WidgetHeader";
 import { WidgetSection } from "@/components/widget/WidgetSection";
 import { WidgetTaskRow } from "@/components/widget/WidgetTaskRow";
 import { useWidgetBounds } from "@/hooks/useWidgetBounds";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { dayLabel, shortDate, todayISO } from "@/utils/dates";
 import type { Task } from "@/types";
@@ -15,6 +17,7 @@ import type { Task } from "@/types";
 export default function WidgetPage() {
   useWidgetBounds();
 
+  const { language, t } = useI18n();
   const widget = useAppStore((state) => state.widget);
   const categories = useAppStore((state) => state.categories);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -24,9 +27,20 @@ export default function WidgetPage() {
   const term = search.trim().toLowerCase();
 
   const categoryNames = useMemo(
-    () => new Map(categories.map((category) => [category.id, category.name])),
-    [categories],
+    () =>
+      new Map(
+        categories.map((category) => [
+          category.id,
+          categoryDisplayName(category, language),
+        ]),
+      ),
+    [categories, language],
   );
+
+  const taskCountLabel = (count: number) =>
+    t(count === 1 ? "widget.taskCount.one" : "widget.taskCount.other", {
+      count,
+    });
 
   const matches = (task: Task) =>
     !term ||
@@ -81,18 +95,23 @@ export default function WidgetPage() {
             <div className="px-1 pt-2">
               <EmptyState
                 icon={<SearchX size={18} />}
-                title="No matching tasks"
-                description={`Nothing matches “${search.trim()}”.`}
+                title={t("widget.noMatchingTasks")}
+                description={t("widget.nothingMatches", {
+                  term: search.trim(),
+                })}
               />
             </div>
           ) : null}
 
           {showTodaySection ? (
             <WidgetSection
-              title="TODAY"
+              title={t("widget.today")}
               detail={
                 widget.todayTotal > 0
-                  ? `${widget.todayCompleted} / ${widget.todayTotal} completed`
+                  ? t("widget.completedProgress", {
+                      done: widget.todayCompleted,
+                      total: widget.todayTotal,
+                    })
                   : undefined
               }
               progress={progress}
@@ -109,10 +128,10 @@ export default function WidgetPage() {
                     <Sparkles size={16} strokeWidth={1.9} />
                   </div>
                   <p className="font-display text-[13px] font-semibold tracking-[-0.01em] text-fg">
-                    Nothing planned for today.
+                    {t("widget.nothingToday")}
                   </p>
                   <p className="mt-1 text-[11.5px] text-muted">
-                    Enjoy your free time.
+                    {t("widget.enjoyFreeTime")}
                   </p>
                 </div>
               )}
@@ -121,8 +140,8 @@ export default function WidgetPage() {
 
           {overdueTasks.length > 0 ? (
             <WidgetSection
-              title="OVERDUE"
-              detail={`${overdueTasks.length} ${overdueTasks.length === 1 ? "task" : "tasks"}`}
+              title={t("widget.overdue")}
+              detail={taskCountLabel(overdueTasks.length)}
               className="pt-3"
             >
               {overdueTasks.map((task) => (
@@ -134,8 +153,8 @@ export default function WidgetPage() {
           {upcomingGroups.map((group) => (
             <WidgetSection
               key={group.date}
-              title={dayLabel(group.date, widget.today).toUpperCase()}
-              detail={`${shortDate(group.date)} · ${group.tasks.length} ${group.tasks.length === 1 ? "task" : "tasks"}`}
+              title={dayLabel(group.date, widget.today, language).toUpperCase()}
+              detail={`${shortDate(group.date, language)} · ${taskCountLabel(group.tasks.length)}`}
               className="pt-3"
             >
               {group.tasks.map((task) => (
@@ -149,7 +168,7 @@ export default function WidgetPage() {
           widget.overdueTasks.length === 0 &&
           !term ? (
             <p className="px-2 pt-4 text-center text-[10.5px] tracking-[0.01em] text-subtle">
-              Nothing planned for tomorrow or the day after.
+              {t("widget.nothingUpcoming")}
             </p>
           ) : null}
         </main>

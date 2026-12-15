@@ -14,6 +14,13 @@ cloud, no telemetry.
 - **Desktop widget** — frameless, draggable, resizable, optional always-on-top,
   remembers its position and size, light/dark/system theme, hides to tray (menu
   bar on macOS).
+- **macOS menu bar app** — starts silently without windows and without a Dock
+  icon (or choose *Open widget* / *Open Manager (Today)* under Settings →
+  Startup); the Dock icon only appears while the widget or manager window is
+  open. Clicking the menu bar icon opens a compact read-only tasks panel with
+  **Open Widget**, **Open Today**, **Settings** and **Quit App** actions.
+- **English / 简体中文** — switch the interface language in Settings; dates and
+  preset category names are localized too.
 - **Today / Overdue / Upcoming** — today's tasks (including completed ones),
   independently detected overdue tasks sorted by original due date, and the next
   two days shown only when today has no tasks. Updates automatically across
@@ -32,8 +39,8 @@ cloud, no telemetry.
   manual SQLite backups, transactional writes, versioned schema migrations.
 - **System integration** — tray menu (menu bar on macOS), single instance,
   autostart, desktop and Start Menu shortcuts on Windows, native macOS
-  application menu and Dock reopen, window-state restore with on-screen
-  validation.
+  application menu, dynamic macOS Dock icon and Dock reopen, window-state
+  restore with on-screen validation.
 - **Themes** — light, dark or follow the system; the native title bar follows
   the selected in-app theme.
 
@@ -66,9 +73,11 @@ npm install
 npm run tauri dev
 ```
 
-`tauri dev` starts Vite on port 1420 and launches both windows. The widget is
-shown first; use the tray / menu bar icon or the widget's settings button to
-open the manager. Dev builds do not register autostart entries on any platform.
+`tauri dev` starts Vite on port 1420 and launches the app. On Windows/Linux the
+widget is shown first. On macOS Daymark starts silently in the menu bar: click
+the menu bar icon to open the read-only tasks panel, then **Open Widget** or
+**Open Manager** (the Dock icon appears while a window is open). Dev builds do
+not register autostart entries on any platform.
 
 ### Useful scripts
 
@@ -77,7 +86,7 @@ open the manager. Dev builds do not register autostart entries on any platform.
 | `npm run dev` | Vite only (browser preview has no native APIs). |
 | `npm run tauri dev` | Full desktop app in development mode. |
 | `npm run build` | TypeScript check + production frontend build. |
-| `npm test` | Frontend unit and component tests (Vitest, 21 tests). |
+| `npm test` | Frontend unit and component tests (Vitest, 31 tests). |
 | `cd src-tauri && cargo test` | Backend tests against real in-memory SQLite (40 tests). |
 | `npm run tauri build` | Release build + platform bundles (NSIS/MSI on Windows, `.app`/DMG on macOS). |
 
@@ -88,9 +97,12 @@ npm test
 cd src-tauri && cargo test
 ```
 
-Frontend tests cover date utilities, platform detection, `WidgetTaskRow`
-interactions, the task editor (create/edit/validation/recurrence, no reminder
-fields) and the Settings view (theme, autostart toggle, database path).
+Frontend tests cover date utilities (including Chinese formatting), i18n
+translation and preset category localization, platform detection,
+`WidgetTaskRow` interactions, the read-only macOS menu bar tasks panel, the
+task editor (create/edit/validation/recurrence, no reminder fields) and the
+Settings view (theme, language, startup behavior, autostart toggle, database
+path).
 
 Backend tests cover date/overdue rules, midnight rollover, the recurrence
 engine (daily/weekly/monthly-31/leap-year/custom/end date), series
@@ -211,8 +223,10 @@ RFC 3339 strings. Details are in [docs/DATABASE.md](docs/DATABASE.md).
    All Tasks view searches everything with category/status filters.
 7. **Categories** — Manager → Categories. Built-ins can be renamed/recolored but
    not deleted; deleting a custom category requires choosing where its tasks go.
-8. **Settings** — theme, always-on-top, launch at startup, default category,
-   JSON export/import, database backup, database path.
+8. **Settings** — theme, interface language (English / 简体中文), always-on-top,
+   launch at startup, startup behavior (silent / open widget / open Manager on
+   Today), default category, JSON export/import, database backup, database
+   path.
 
 ## Autostart
 
@@ -226,28 +240,43 @@ the entry at the dev binary.
 
 ## Tray / menu bar
 
+Right-click menu (all platforms):
+
 - **Show Widget** — show/focus the widget.
 - **Open Manager** — open the manager window.
 - **Add Task** — show the widget and focus quick add.
 - **Settings** — open Manager → Settings.
 - **Quit Daymark** — the only action that terminates the app.
+
 - Windows / Linux: left-click the tray icon to toggle the widget; right-click
   opens the menu.
 - macOS: the icon lives in the menu bar as a monochrome template image that
-  follows the light/dark menu bar. Left-click opens the menu (macOS
-  convention). Daymark keeps a normal Dock icon; clicking it while no window is
-  visible brings the widget back. The native menu bar provides App, Edit
-  (Cmd+C/V/X/A/Z) and Window menus; Cmd+W hides the focused window and Cmd+Q
-  quits.
+  follows the light/dark menu bar. Left-click toggles a compact **read-only
+  tasks panel** below the icon showing Today / Overdue / Upcoming (including
+  completed tasks and overdue dates). The panel does not edit data; its footer
+  has four buttons: **Open Widget**, **Open Today** (opens the manager window
+  on its Today page), **Settings** (opens Manager → Settings) and **Quit App**.
+  It closes on Escape, when it loses focus, or when the menu bar icon is
+  clicked again. Right-click opens the native menu above.
+- macOS startup behavior (Settings → Startup → On launch): **Silent (menu bar
+  only)** is the macOS default — no window, no Dock icon, no focus steal;
+  **Open widget** shows the widget on launch; **Open Manager (Today)** opens
+  the manager window directly on its Today page. Windows/Linux default to
+  *Open widget* (their previous behavior).
+- Dock icon: while no widget or manager window is visible Daymark uses the
+  Accessory activation policy (menu bar only); the Dock icon appears while the
+  widget or manager window is open and disappears again once both are hidden.
+  The native menu bar provides App, Edit (Cmd+C/V/X/A/Z) and Window menus;
+  Cmd+W hides the focused window and Cmd+Q quits.
 
-Closing either window hides it to the tray / menu bar.
+Closing the widget or manager window hides it to the tray / menu bar.
 
 ## Project structure
 
 ```
 src/                     React frontend
   components/            widget, tasks, categories, manager, common, ui
-  pages/                 WidgetPage.tsx, ManagerPage.tsx
+  pages/                 WidgetPage.tsx, ManagerPage.tsx, PanelPage.tsx
   hooks/  stores/  services/  types/  utils/  styles/  test/
   lib/                   platform detection and shared utilities
 src-tauri/               Rust backend
@@ -294,41 +323,55 @@ scripts/                 app icon and menu bar icon generation
 ### macOS (recorded on 2026-12-15, macOS 15.8, Apple Silicon)
 
 - `cargo test` — **40 passed, 0 failed**.
-- `npm test` — **21 passed, 0 failed** across 5 files (date logic, platform
-  detection + component tests for widget rows, task editor, settings).
+- `npm test` — **31 passed, 0 failed** across 7 files (date logic, i18n and
+  preset category localization, platform detection, widget rows, menu bar
+  tasks panel, task editor, settings).
 - `npm run build` — **passed**.
-- `npm run tauri build` — **passed**; `Daymark.app` (4.96 MiB, ad-hoc signed,
-  `codesign --verify` passes) and `Daymark_0.1.0_aarch64.dmg` (2.47 MiB)
+- `npm run tauri build` — **passed**; `Daymark.app` (4.98 MiB, ad-hoc signed,
+  `codesign --verify` passes) and `Daymark_0.1.0_aarch64.dmg` (2.48 MiB)
   produced; the DMG mounts with `Daymark.app` and the `Applications` link.
 - **Smoke test against the built `.app`**:
-  - first launch creates the SQLite database at
-    `~/Library/Application Support/com.daymark.app/daymark.db` and the
-    `Daymark` launch agent (default launch at startup on);
-  - the widget opens at the top-right of the primary display (360×560, above
-    the manager due to always-on-top);
+  - silent start: launch shows no window and the Dock icon is hidden
+    (`NSApplicationActivationPolicyAccessory`); only the menu bar icon appears
+    and focus stays with the previous app;
+  - clicking the menu bar icon opens the panel centered below the icon, above
+    other windows, without adding a Dock icon; height hugs the content (empty
+    state, then grows when tasks are listed);
+  - the panel shows Today / Overdue / Upcoming groups read-only with completed
+    and overdue styling, plus Open Widget / Open Today / Settings / Quit App
+    buttons (previously Open Widget / Open Manager);
+  - clicking the icon again, clicking outside (focus loss), and Escape all
+    close the panel; right-click still opens the native tray menu;
+  - **Open Widget** shows the widget and switches to
+    `NSApplicationActivationPolicyRegular` (Dock icon appears); hiding it
+    returns to Accessory (Dock icon disappears);
+  - **Open Today** opens the manager window on its Today page and **Settings**
+    opens it on Settings; Cmd+W hides it and the Dock icon disappears again;
+  - Settings → Startup behavior: Silent / Open widget / Open Manager (Today)
+    persist and apply on the next launch (silent keeps no window/Dock icon;
+    widget shows the widget with a Dock icon; manager opens on Today with a
+    Dock icon);
+  - Settings → Language switches the whole UI between English and 简体中文,
+    including dates, preset category names, the menu bar panel and persisted
+    toasts;
+  - typing in quick add and pressing Return creates a task; the new task shows
+    up in the panel; the tray **Add Task** item focuses quick add; Cmd+A/C in
+    the webview input copies to the clipboard (native Edit menu);
+  - Settings: theme changes persist and restyle all windows; Always on top
+    toggles; Launch at startup toggles remove and re-create
+    `~/Library/LaunchAgents/Daymark.plist`;
   - dragging the widget header moves it and persists bounds to SQLite; corner
     resize works and persists; position/size are restored after a restart;
-  - typing in quick add and pressing Return creates a task; the tray
-    **Add Task** item focuses quick add so typing immediately adds a task;
-    Cmd+A/C in the webview input copies to the clipboard (native Edit menu);
-  - tray menu items Show Widget, Open Manager, Add Task, Settings and Quit
-    Daymark all work; Open Manager and Settings open the manager window
-    (Settings lands directly on the Settings page);
-  - Settings: theme System → Dark → System persists; Always on top toggles and
-    persists; Launch at startup toggles remove and re-create
-    `~/Library/LaunchAgents/Daymark.plist` and persist;
-  - hiding the widget keeps the process alive; re-activating the running app
-    (Dock reopen) shows it again; Cmd+W hides the manager; Cmd+Q and tray Quit
-    terminate the process;
-  - a second launch exits immediately and leaves one running process.
-- Not automatable here (the terminal lacks macOS Screen Recording permission,
-  so screenshots omit app windows): visual check of transparent rounded
-  corners, menu bar template icon in light/dark menu bars, and the native
-  title-bar theme appearance. These are in the manual checklist.
+  - Cmd+Q and the tray Quit Daymark item terminate the process; a second launch
+    exits immediately and leaves one running process;
+  - visual checks (Screen Recording enabled): widget transparent rounded
+    corners in dark/light themes, native title bar following the app theme,
+    menu bar template icon in light/dark menu bars, panel and tray menu
+    rendering.
 
-Remaining manual checks (interactive session required): tray/menu bar visual
-interaction, login-time autostart after a real sign-out, multi-monitor DPI edge
-cases, MSI per-machine flow, and the macOS DMG install / Gatekeeper flow. See
+Remaining manual checks (interactive session required): login-time autostart
+after a real sign-out, multi-monitor panel placement / DPI edge cases, MSI
+per-machine flow, and the macOS DMG install / Gatekeeper flow. See
 [docs/MANUAL_TEST_CHECKLIST.md](docs/MANUAL_TEST_CHECKLIST.md).
 
 ## Known limitations

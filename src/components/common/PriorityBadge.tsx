@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
+import { useI18n } from "@/lib/useI18n";
 import type { Priority } from "@/types";
 
-const labels: Record<Priority, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-};
+const labelKeys = {
+  low: "priority.low",
+  medium: "priority.medium",
+  high: "priority.high",
+} as const;
 
 export function PriorityBadge({
   priority,
@@ -16,6 +17,8 @@ export function PriorityBadge({
   showLabel?: boolean;
   className?: string;
 }) {
+  const { t } = useI18n();
+  const label = t(labelKeys[priority]);
   const style = {
     "--pri-color": `var(--priority-${priority})`,
   } as CSSProperties;
@@ -24,7 +27,7 @@ export function PriorityBadge({
     return (
       <span
         className={`inline-flex items-center ${className}`}
-        title={`${labels[priority]} priority`}
+        title={t("priority.title", { label })}
       >
         <span
           aria-hidden="true"
@@ -39,13 +42,13 @@ export function PriorityBadge({
     <span
       className={`priority-pill ${className}`}
       style={style}
-      title={`${labels[priority]} priority`}
+      title={t("priority.title", { label })}
     >
       <span
         aria-hidden="true"
         className="inline-block h-[5px] w-[5px] rounded-full bg-current"
       />
-      {labels[priority]}
+      {label}
     </span>
   );
 }

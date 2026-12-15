@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { CornerDownLeft, Plus, SlidersHorizontal } from "lucide-react";
 
 import { useAppStore } from "@/stores/appStore";
+import { useI18n } from "@/lib/useI18n";
 import { todayISO } from "@/utils/dates";
 
 export function QuickAdd({ today }: { today: string }) {
-  const quickAddNonce = useAppStore((state) => state.quickAddNonce);
+  const { t } = useI18n();  const quickAddNonce = useAppStore((state) => state.quickAddNonce);
   const openEditor = useAppStore((state) => state.openEditor);
   const createTask = useAppStore((state) => state.createTask);
   const preferredCategory = useAppStore(
@@ -51,16 +52,16 @@ export function QuickAdd({ today }: { today: string }) {
           ref={inputRef}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Add a task for today…"
-          aria-label="New task title"
+          placeholder={t("quickAdd.placeholder")}
+          aria-label={t("quickAdd.label")}
           className="h-10 min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-subtle"
         />
         {value.trim() ? (
           <>
             <button
               type="button"
-              title="Add details"
-              aria-label="Add details"
+              title={t("quickAdd.addDetails")}
+              aria-label={t("quickAdd.addDetails")}
               onClick={() => openEditor(null, value.trim())}
               className="icon-btn h-7 w-7"
             >
@@ -68,8 +69,8 @@ export function QuickAdd({ today }: { today: string }) {
             </button>
             <button
               type="submit"
-              title="Add task"
-              aria-label="Add task"
+              title={t("quickAdd.addTask")}
+              aria-label={t("quickAdd.addTask")}
               disabled={busy}
               className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-accent-solid text-white shadow-[0_2px_7px_-1px_rgba(74,102,235,0.55)] transition-all duration-150 hover:bg-accent-solid-hover active:scale-95 disabled:opacity-50"
             >

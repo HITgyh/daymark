@@ -1,8 +1,9 @@
 # Daymark architecture
 
 Daymark is a Tauri 2 desktop application with a Rust backend and a React 19 +
-TypeScript frontend. It runs two native windows that share one SQLite database
-and one Rust-side day-rollover scheduler.
+TypeScript frontend. It shares one SQLite database and one Rust-side
+day-rollover scheduler across up to three native windows: the widget, the
+manager, and (on macOS) the menu bar tasks panel.
 
 ## Process and window model
 
@@ -13,7 +14,8 @@ OS login / user launch
   Daymark (single instance)
    ├── widget window   frameless, transparent, always-on-top, 360×560 default
    ├── manager window  standard frame, 1020×700, hidden until opened
-   ├── tray / menu bar icon  Show Widget / Open Manager / Add Task / Settings / Quit
+   ├── panel window    macOS only: frameless menu bar tasks popup, hidden until clicked
+   ├── tray / menu bar icon  left click panel (macOS) or widget; right click menu
    └── Rust scheduler  thread ticking every 15 seconds
 ```
 
@@ -21,15 +23,20 @@ OS login / user launch
   setup hook. Daymark therefore marks both windows `"create": false` and builds
   them inside `setup`, after `AppState` is managed. This prevents the release
   frontend (which loads faster than the dev server) from invoking commands while
-  the state is still missing.
+  the state is still missing. The macOS panel window is built the same way in
+  `create_panel_window`.
+* On macOS startup is silent: the widget and manager are created hidden, the
+  panel is hidden, and the app switches to the `Accessory` activation policy,
+  so only the menu bar icon is visible (no window, no Dock icon, no focus
+  steal). On Windows/Linux the widget is still shown at launch.
 * The widget is the primary surface. Closing it hides it to the tray; it is
-  never destroyed. The manager window behaves the same way. Only the tray
-  **Quit Daymark** action terminates the process.
+  never destroyed. The manager window behaves the same way, and the panel hides
+  on close/blur. Only the tray **Quit Daymark** action terminates the process.
 * `tauri-plugin-single-instance` redirects every second launch to the existing
   process and shows the widget.
-* The two windows are separate webviews with separate frontend stores. They
-  stay in sync through the database and the `daymark:data-changed` event emitted
-  after every backend mutation.
+* The windows are separate webviews with separate frontend stores. They stay in
+  sync through the database and the `daymark:data-changed` event emitted after
+  every backend mutation.
 
 ## Layers
 
@@ -43,6 +50,8 @@ OS login / user launch
 | `utils/dates.ts` | Local calendar-date helpers built on `date-fns`. |
 | `pages/WidgetPage.tsx` | The desktop widget: Today, Overdue, future two days, search, quick add. |
 | `pages/ManagerPage.tsx` | Today / Upcoming / All Tasks / Categories / Settings. |
+| `pages/PanelPage.tsx` | macOS menu bar panel: read-only Today / Overdue / Upcoming list, natural-height reporting (`resize_panel`), Open Widget / Open Today / Settings / Quit App actions, Esc to hide. |
+| `lib/i18n.ts`, `lib/useI18n.ts` | English/简体中文 catalogs, `translate(language, key, params)` interpolation, React hook bound to the `language` setting, and `categoryDisplayName` for preset category labels. |
 | `components/tasks/TaskEditorDialog.tsx` | Shared create/edit dialog, recurrence configuration, delete flows. |
 | `components/ui/` | Styled primitives (Button, Dialog, Input, Toggle, Toast, ConfirmDialog). |
 | `components/common/` | Category dot, priority badge, empty state. |
@@ -125,9 +134,26 @@ version 2. Tasks still carry optional due dates and times.
 * **Tray**: core Tauri tray icon with the menu Show Widget, Open Manager, Add
   Task, Settings, Quit. On Windows and Linux, left click toggles the widget and
   right click opens the menu. On macOS the icon lives in the menu bar, uses a
-  monochrome template image (`icons/tray-template.png`, automatically inverted
-  for light/dark menu bars) and follows the macOS convention: left click opens
-  the menu.
+  monochrome template image (`icons/tray-template@2x.png`, automatically
+  inverted for light/dark menu bars): left click toggles the read-only tasks
+  panel and right click opens the native menu.
+* **macOS menu bar panel**: a separate frameless, transparent, always-on-top
+  `panel` window sized by the frontend (`resize_panel`, clamped in Rust). Each
+  left click positions it centered below the menu bar icon (clamped to the
+  icon's monitor), shows and focuses it. The read-only list shows Today /
+  Overdue / Upcoming; the footer has Open Widget, Open Today
+  (`show_manager("today")`), Settings (`show_manager("settings")`) and Quit App.
+  It hides on Escape, on `Focused(false)` blur, and when the icon is clicked
+  again. Because clicking the status item blurs the panel just before the tray
+  click event arrives, `tray::on_panel_blur` records a timestamp so
+  `toggle_panel` treats that near-immediate click as a close instead of
+  re-opening it. Showing the widget or manager hides the panel first.
+* **Dock icon / activation policy**: `tray::sync_activation_policy` sets macOS
+  `ActivationPolicy::Regular` while the widget or manager window is visible and
+  `ActivationPolicy::Accessory` when both are hidden, so the Dock icon (and
+  Cmd+Tab entry) appears only while a page is open. Showing a window switches
+  to Regular before focusing; hiding/closing one re-syncs the policy. The panel
+  never changes the policy, so it works without adding a Dock icon.
 * **Autostart**: `tauri-plugin-autostart`. The setting defaults to on; the
   backend enables the startup entry on the first production launch, and the
   settings toggle calls the plugin directly. On Windows this is the
@@ -153,13 +179,14 @@ version 2. Tasks still carry optional due dates and times.
   platform; the feature is a no-op on Windows). `src-tauri/tauri.macos.conf.json`
   selects the `app`/`dmg` bundle targets, the minimum system version and
   ad-hoc signing; the shared `tauri.conf.json` keeps the Windows targets
-  (`nsis`/`msi`). The macOS app runs with the standard (Regular) activation
-  policy, so it has a Dock icon and appears in Cmd+Tab.
+  (`nsis`/`msi`). See **Dock icon / activation policy** above for the dynamic
+  macOS activation policy.
 * **macOS application menu**: `setup_macos_menu` in `lib.rs` installs App, Edit
   and Window menus. The Edit menu is required for Cmd+C/V/X/A/Z inside the
   webview's text inputs. Cmd+W closes (hides) the focused window, Cmd+Q quits.
-* **Dock reopen**: `RunEvent::Reopen` shows the widget when no windows are
-  visible, or focuses the open manager/widget window.
+* **Dock reopen**: `RunEvent::Reopen` (only delivered while a Dock icon exists)
+  shows the widget when no windows are visible, or focuses the open
+  manager/widget window.
 * **Themes**: the UI toggles a `.dark` class from CSS variables; the native
   manager title bar follows the selected theme via `Window::set_theme`
   (`system` passes `null` so the title bar follows the OS).

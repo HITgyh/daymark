@@ -10,25 +10,32 @@ import {
 } from "lucide-react";
 
 import { api } from "@/services/api";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { cn } from "@/lib/utils";
 import type { ManagerSection } from "@/types";
 
 const NAV_ITEMS: Array<{
   id: ManagerSection;
-  label: string;
+  labelKey:
+    | "manager.today"
+    | "manager.upcoming"
+    | "manager.all"
+    | "manager.categories"
+    | "manager.settings";
   icon: LucideIcon;
 }> = [
-  { id: "today", label: "Today", icon: CalendarDays },
-  { id: "upcoming", label: "Upcoming", icon: CalendarRange },
-  { id: "all", label: "All Tasks", icon: ListTodo },
-  { id: "categories", label: "Categories", icon: Tags },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "today", labelKey: "manager.today", icon: CalendarDays },
+  { id: "upcoming", labelKey: "manager.upcoming", icon: CalendarRange },
+  { id: "all", labelKey: "manager.all", icon: ListTodo },
+  { id: "categories", labelKey: "manager.categories", icon: Tags },
+  { id: "settings", labelKey: "manager.settings", icon: Settings },
 ];
 
 export function ManagerSidebar() {
   const section = useAppStore((state) => state.managerSection);
   const setManagerSection = useAppStore((state) => state.setManagerSection);
+  const { t } = useI18n();
 
   const handleOpenWidget = () => {
     void api.showWidget().catch((error) => {
@@ -55,7 +62,7 @@ export function ManagerSidebar() {
       </div>
 
       <div className="mt-4 px-2.5 pb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-subtle">
-        Workspace
+        {t("sidebar.workspace")}
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
@@ -76,7 +83,7 @@ export function ManagerSidebar() {
               )}
             >
               <Icon size={15} strokeWidth={2} />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.labelKey)}</span>
             </button>
           );
         })}
@@ -91,7 +98,7 @@ export function ManagerSidebar() {
           <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-surface text-muted shadow-[var(--shadow-xs)] transition-colors group-hover:text-accent">
             <PanelRightOpen size={13} />
           </span>
-          Open widget
+          {t("sidebar.openWidget")}
         </button>
         <p className="px-2.5 pt-2.5 text-[10.5px] text-subtle">
           Daymark 0.1.0

@@ -7,8 +7,11 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { FieldLabel, Input, Select } from "@/components/ui/Input";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/appStore";
+import type { MessageKey } from "@/lib/i18n";
 import type { CategoryView } from "@/types";
 
 const PALETTE = [
@@ -22,8 +25,13 @@ const PALETTE = [
   "#4E8FB0",
 ];
 
-function countLabel(count: number): string {
-  return `${count} ${count === 1 ? "task" : "tasks"}`;
+function taskCountLabel(
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+  count: number,
+): string {
+  return count === 1
+    ? t("widget.taskCount.one", { count })
+    : t("widget.taskCount.other", { count });
 }
 
 function findDefaultTarget(targets: CategoryView[]): CategoryView | undefined {
@@ -41,6 +49,7 @@ export function CategoriesView() {
   const updateCategory = useAppStore((state) => state.updateCategory);
   const deleteCategory = useAppStore((state) => state.deleteCategory);
   const showToast = useAppStore((state) => state.showToast);
+  const { language, t } = useI18n();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryView | null>(null);
@@ -59,7 +68,7 @@ export function CategoriesView() {
 
   const openEdit = (category: CategoryView) => {
     setEditing(category);
-    setName(category.name);
+    setName(categoryDisplayName(category, language));
     setColor(category.color);
     setFormOpen(true);
   };
@@ -68,7 +77,7 @@ export function CategoriesView() {
     if (saving) return;
     const trimmed = name.trim();
     if (!trimmed) {
-      showToast("Give the category a name", "error");
+      showToast(t("categoriesView.toastName"), "error");
       return;
     }
     setSaving(true);
@@ -83,7 +92,7 @@ export function CategoriesView() {
     const targets = categories.filter((item) => item.id !== category.id);
     const fallback = findDefaultTarget(targets);
     if (!fallback) {
-      showToast("Create another category before deleting this one", "error");
+      showToast(t("categoriesView.toastNeedAnother"), "error");
       return;
     }
     setMoveTo(fallback.id);
@@ -99,7 +108,7 @@ export function CategoriesView() {
     const target =
       moveTo || findDefaultTarget(deleteTargets)?.id || undefined;
     if (!target || !deleteTargets.some((category) => category.id === target)) {
-      showToast("Choose where to move the tasks", "error");
+      showToast(t("categoriesView.toastChooseTarget"), "error");
       return;
     }
     setSaving(true);
@@ -112,24 +121,25 @@ export function CategoriesView() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <span className="count-pill px-2.5 py-1 text-[11px]">
-          {categories.length}{" "}
-          {categories.length === 1 ? "category" : "categories"}
+          {categories.length === 1
+            ? t("categoriesView.count.one", { count: categories.length })
+            : t("categoriesView.count.other", { count: categories.length })}
         </span>
         <Button variant="primary" onClick={openCreate} className="shrink-0">
           <Plus size={16} />
-          New category
+          {t("categoriesView.new")}
         </Button>
       </div>
 
       {categories.length === 0 ? (
         <EmptyState
           icon={<Tag size={22} />}
-          title="No categories yet"
-          description="Create a category to start organizing your tasks."
+          title={t("categoriesView.emptyTitle")}
+          description={t("categoriesView.emptyDescription")}
         >
           <Button variant="subtle" size="sm" className="mt-3" onClick={openCreate}>
             <Plus size={14} />
-            New category
+            {t("categoriesView.new")}
           </Button>
         </EmptyState>
       ) : (
@@ -150,24 +160,24 @@ export function CategoriesView() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate text-[13.5px] font-medium tracking-[-0.005em] text-fg">
-                    {category.name}
+                    {categoryDisplayName(category, language)}
                   </span>
                   {category.isDefault ? (
                     <span className="shrink-0 rounded-full border border-line/80 bg-surface-muted/70 px-2 py-[2px] text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-                      Built-in
+                      {t("categoriesView.builtin")}
                     </span>
                   ) : null}
                 </div>
                 <p className="mt-1 text-[11px] text-muted">
-                  {countLabel(category.taskCount)}
+                  {taskCountLabel(t, category.taskCount)}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Edit ${category.name}`}
-                  title="Edit"
+                  aria-label={t("categoriesView.editAria", { name: categoryDisplayName(category, language) })}
+                  title={t("common.edit")}
                   onClick={() => openEdit(category)}
                 >
                   <Pencil size={14} />
@@ -177,8 +187,8 @@ export function CategoriesView() {
                     variant="ghost"
                     size="icon-sm"
                     className="text-danger hover:bg-danger-soft hover:text-danger"
-                    aria-label={`Delete ${category.name}`}
-                    title="Delete"
+                    aria-label={t("categoriesView.deleteAria", { name: categoryDisplayName(category, language) })}
+                    title={t("common.delete")}
                     onClick={() => openDelete(category)}
                   >
                     <Trash2 size={14} />
@@ -193,11 +203,15 @@ export function CategoriesView() {
       <Dialog
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? "Edit category" : "New category"}
+        title={
+          editing
+            ? t("categoriesView.editTitle")
+            : t("categoriesView.newTitle")
+        }
         description={
           editing
-            ? "Rename the category or pick a different color."
-            : "Give the new category a name and a color."
+            ? t("categoriesView.editDescription")
+            : t("categoriesView.newDescription")
         }
         footer={
           <>
@@ -206,23 +220,29 @@ export function CategoriesView() {
               onClick={() => setFormOpen(false)}
               disabled={saving}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button variant="primary" onClick={() => void handleSave()} disabled={saving}>
-              {saving ? "Saving…" : editing ? "Save changes" : "Create category"}
+              {saving
+                ? t("common.saving")
+                : editing
+                  ? t("categoriesView.saveChanges")
+                  : t("categoriesView.create")}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div>
-            <FieldLabel htmlFor="category-name">Name</FieldLabel>
+            <FieldLabel htmlFor="category-name">
+              {t("categoriesView.nameLabel")}
+            </FieldLabel>
             <Input
               id="category-name"
               autoFocus
               maxLength={40}
               value={name}
-              placeholder="e.g. Home, Work, Errands"
+              placeholder={t("categoriesView.namePlaceholder")}
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") void handleSave();
@@ -231,7 +251,7 @@ export function CategoriesView() {
           </div>
 
           <div>
-            <FieldLabel>Color</FieldLabel>
+            <FieldLabel>{t("categoriesView.colorLabel")}</FieldLabel>
             <div className="flex flex-wrap gap-2">
               {PALETTE.map((swatch) => {
                 const selected = color.toLowerCase() === swatch.toLowerCase();
@@ -239,7 +259,7 @@ export function CategoriesView() {
                   <button
                     key={swatch}
                     type="button"
-                    aria-label={`Use color ${swatch}`}
+                    aria-label={t("categoriesView.useColor", { color: swatch })}
                     aria-pressed={selected}
                     onClick={() => setColor(swatch)}
                     className={cn(
@@ -254,10 +274,12 @@ export function CategoriesView() {
               })}
             </div>
             <div className="mt-3 flex items-center gap-2">
-              <span className="text-xs text-muted">Custom</span>
+              <span className="text-xs text-muted">
+                {t("categoriesView.custom")}
+              </span>
               <input
                 type="color"
-                aria-label="Custom category color"
+                aria-label={t("categoriesView.customColorAria")}
                 value={color}
                 onChange={(event) => setColor(event.target.value)}
                 className="h-8 w-12 cursor-pointer rounded-md border border-line bg-surface p-1"
@@ -278,7 +300,7 @@ export function CategoriesView() {
               <CategoryDot color={color} size={8} />
             </span>
             <span className="truncate text-[13px] font-medium text-fg">
-              {name.trim() || "Category name"}
+              {name.trim() || t("categoriesView.previewPlaceholder")}
             </span>
           </div>
         </div>
@@ -286,15 +308,21 @@ export function CategoriesView() {
 
       <ConfirmDialog
         open={deleting !== null}
-        title={`Delete “${deleting?.name ?? "category"}”?`}
-        description="Tasks in this category are moved to the category you choose. Nothing is deleted."
-        confirmLabel="Delete category"
+        title={t("categoriesView.deleteTitle", {
+          name: deleting
+            ? categoryDisplayName(deleting, language)
+            : t("manager.categories"),
+        })}
+        description={t("categoriesView.deleteDescription")}
+        confirmLabel={t("categoriesView.deleteConfirm")}
         danger
         onCancel={() => setDeleting(null)}
         onConfirm={() => void handleDelete()}
       >
         <div>
-          <FieldLabel htmlFor="category-migrate">Move tasks to</FieldLabel>
+          <FieldLabel htmlFor="category-migrate">
+            {t("categoriesView.moveToLabel")}
+          </FieldLabel>
           <Select
             id="category-migrate"
             value={moveTo}
@@ -302,12 +330,12 @@ export function CategoriesView() {
           >
             {deleteTargets.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name}
+                {categoryDisplayName(category, language)}
               </option>
             ))}
           </Select>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            Every task keeps its details and moves to the selected category.
+            {t("categoriesView.moveToHint")}
           </p>
         </div>
       </ConfirmDialog>

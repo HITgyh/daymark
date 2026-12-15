@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useI18n } from "@/lib/useI18n";
 import { cn } from "@/lib/utils";
 
 interface DialogProps {
@@ -26,6 +27,7 @@ export function Dialog({
   bodyClassName,
   hideClose,
 }: DialogProps) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -71,7 +73,7 @@ export function Dialog({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close dialog"
+              aria-label={t("common.closeDialog")}
               className="rounded-[8px] p-1.5 text-muted transition-colors hover:bg-surface-muted hover:text-fg"
             >
               <X size={15} />

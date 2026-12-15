@@ -221,6 +221,7 @@ pub fn save_settings(
     if let Some(window) = app.get_webview_window("widget") {
         let _ = window.set_always_on_top(saved.always_on_top);
     }
+    crate::refresh_native_language(&app, &saved.language);
     data_changed(&app);
     Ok(saved)
 }
@@ -265,6 +266,24 @@ pub fn set_always_on_top(app: AppHandle, enabled: bool) -> AppResult<()> {
             .set_always_on_top(enabled)
             .map_err(|err| AppError::validation(err.to_string()))?;
     }
+    Ok(())
+}
+
+/// macOS menu bar panel: the frontend reports its natural content height so
+/// the frameless panel can hug its tasks.
+#[tauri::command]
+pub fn resize_panel(app: AppHandle, height: f64) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(panel) = app.get_webview_window("panel") {
+            let height = height.clamp(160.0, 560.0);
+            panel
+                .set_size(tauri::LogicalSize::new(tray::PANEL_WIDTH, height))
+                .map_err(|err| AppError::validation(err.to_string()))?;
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, height);
     Ok(())
 }
 

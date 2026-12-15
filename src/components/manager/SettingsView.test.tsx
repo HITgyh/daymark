@@ -82,4 +82,26 @@ describe("SettingsView", () => {
       ),
     );
   });
+
+  it("saves the selected startup behavior", async () => {
+    render(<SettingsView />);
+    fireEvent.change(screen.getByLabelText("On launch"), {
+      target: { value: "manager" },
+    });
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ startupBehavior: "manager" }),
+      ),
+    );
+  });
+
+  it("switches the display language", async () => {
+    render(<SettingsView />);
+    fireEvent.click(screen.getByRole("button", { name: "简体中文" }));
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ language: "zh" }),
+      ),
+    );
+  });
 });

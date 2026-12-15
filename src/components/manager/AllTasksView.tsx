@@ -4,6 +4,8 @@ import { Search, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TaskLine } from "@/components/manager/TaskLine";
 import { Input, Select } from "@/components/ui/Input";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { cn } from "@/lib/utils";
 import type { TaskStatus } from "@/types";
@@ -15,6 +17,7 @@ export function AllTasksView() {
   const tasksLoading = useAppStore((state) => state.tasksLoading);
   const categories = useAppStore((state) => state.categories);
   const loadTasks = useAppStore((state) => state.loadTasks);
+  const { language, t } = useI18n();
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -60,33 +63,33 @@ export function AllTasksView() {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search tasks"
-            aria-label="Search tasks"
+            placeholder={t("allTasks.searchPlaceholder")}
+            aria-label={t("allTasks.searchPlaceholder")}
             className="border-transparent bg-surface-muted/70 pl-8 shadow-none hover:border-line focus:border-accent/60 focus:bg-surface"
           />
         </div>
         <Select
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
-          aria-label="Filter by category"
+          aria-label={t("allTasks.filterCategory")}
           className="w-[170px] border-transparent bg-surface-muted/70 shadow-none hover:border-line focus:border-accent/60 focus:bg-surface"
         >
-          <option value="">All categories</option>
+          <option value="">{t("allTasks.allCategories")}</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {categoryDisplayName(category, language)}
             </option>
           ))}
         </Select>
         <Select
           value={status}
           onChange={(event) => setStatus(event.target.value as StatusFilter)}
-          aria-label="Filter by status"
+          aria-label={t("allTasks.filterStatus")}
           className="w-[140px] border-transparent bg-surface-muted/70 shadow-none hover:border-line focus:border-accent/60 focus:bg-surface"
         >
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="completed">Completed</option>
+          <option value="">{t("allTasks.allStatuses")}</option>
+          <option value="pending">{t("allTasks.pending")}</option>
+          <option value="completed">{t("allTasks.completed")}</option>
         </Select>
       </div>
 
@@ -97,18 +100,19 @@ export function AllTasksView() {
       ) : visibleTasks.length === 0 ? (
         <EmptyState
           icon={<SearchX size={18} />}
-          title="No tasks match"
-          description="Try a different search or filter."
+          title={t("allTasks.noMatchTitle")}
+          description={t("allTasks.noMatchDescription")}
         />
       ) : (
         <>
           <div className="mb-2.5 flex items-center justify-between px-1">
             <span className="count-pill">
-              {visibleTasks.length}{" "}
-              {visibleTasks.length === 1 ? "task" : "tasks"}
+              {visibleTasks.length === 1
+                ? t("widget.taskCount.one", { count: visibleTasks.length })
+                : t("widget.taskCount.other", { count: visibleTasks.length })}
             </span>
             <span className="text-[11px] text-subtle">
-              Click a task to edit
+              {t("allTasks.clickToEdit")}
             </span>
           </div>
           <div

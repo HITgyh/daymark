@@ -10,6 +10,8 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/Input";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { todayISO, weekdayIndex } from "@/utils/dates";
 import type {
@@ -19,22 +21,28 @@ import type {
 } from "@/types";
 
 const WEEKDAYS = [
-  { value: 1, label: "M" },
-  { value: 2, label: "T" },
-  { value: 3, label: "W" },
-  { value: 4, label: "T" },
-  { value: 5, label: "F" },
-  { value: 6, label: "S" },
-  { value: 7, label: "S" },
-];
+  { value: 1, labelKey: "editor.weekday.1" },
+  { value: 2, labelKey: "editor.weekday.2" },
+  { value: 3, labelKey: "editor.weekday.3" },
+  { value: 4, labelKey: "editor.weekday.4" },
+  { value: 5, labelKey: "editor.weekday.5" },
+  { value: 6, labelKey: "editor.weekday.6" },
+  { value: 7, labelKey: "editor.weekday.7" },
+] as const;
 
-const RECURRENCE_OPTIONS: { value: RecurrenceType; label: string }[] = [
-  { value: "daily", label: "Every day" },
-  { value: "weekly", label: "Every week" },
-  { value: "monthly", label: "Every month" },
-  { value: "yearly", label: "Every year" },
-  { value: "custom", label: "Custom interval" },
-];
+const RECURRENCE_OPTIONS = [
+  { value: "daily", labelKey: "editor.repeat.daily" },
+  { value: "weekly", labelKey: "editor.repeat.weekly" },
+  { value: "monthly", labelKey: "editor.repeat.monthly" },
+  { value: "yearly", labelKey: "editor.repeat.yearly" },
+  { value: "custom", labelKey: "editor.repeat.custom" },
+] as const;
+
+const PRIORITY_OPTIONS = [
+  { value: "low", labelKey: "priority.low" },
+  { value: "medium", labelKey: "priority.medium" },
+  { value: "high", labelKey: "priority.high" },
+] as const;
 
 export function TaskEditorDialog() {
   const editor = useAppStore((state) => state.editor);
@@ -48,6 +56,7 @@ export function TaskEditorDialog() {
   const updateSeries = useAppStore((state) => state.updateSeries);
   const deleteTask = useAppStore((state) => state.deleteTask);
   const deleteSeries = useAppStore((state) => state.deleteSeries);
+  const { language, t } = useI18n();
 
   const editing = editor.task;
   const seriesForTask: RecurrenceSeries | undefined = useMemo(() => {
@@ -149,7 +158,7 @@ export function TaskEditorDialog() {
     <div className="rounded-[12px] border border-line/80 bg-surface-muted/40 p-3.5">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <FieldLabel htmlFor="rule-type">Repeats</FieldLabel>
+          <FieldLabel htmlFor="rule-type">{t("editor.repeats")}</FieldLabel>
           <Select
             id="rule-type"
             value={recurrenceType}
@@ -159,13 +168,13 @@ export function TaskEditorDialog() {
           >
             {RECURRENCE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.labelKey)}
               </option>
             ))}
           </Select>
         </div>
         <div>
-          <FieldLabel htmlFor="rule-interval">Interval</FieldLabel>
+          <FieldLabel htmlFor="rule-interval">{t("editor.interval")}</FieldLabel>
           <div className="flex items-center gap-2">
             <Input
               id="rule-interval"
@@ -177,12 +186,12 @@ export function TaskEditorDialog() {
             />
             <span className="shrink-0 text-xs text-muted">
               {recurrenceType === "weekly"
-                ? "week(s)"
+                ? t("editor.unit.week")
                 : recurrenceType === "monthly"
-                  ? "month(s)"
+                  ? t("editor.unit.month")
                   : recurrenceType === "yearly"
-                    ? "year(s)"
-                    : "day(s)"}
+                    ? t("editor.unit.year")
+                    : t("editor.unit.day")}
             </span>
           </div>
         </div>
@@ -190,7 +199,7 @@ export function TaskEditorDialog() {
 
       {recurrenceType === "weekly" ? (
         <div className="mt-3">
-          <FieldLabel>On these days</FieldLabel>
+          <FieldLabel>{t("editor.onTheseDays")}</FieldLabel>
           <div className="flex gap-1.5">
             {WEEKDAYS.map((day) => (
               <button
@@ -204,7 +213,7 @@ export function TaskEditorDialog() {
                     : "border-line bg-surface text-muted hover:border-line-strong hover:text-fg"
                 }`}
               >
-                {day.label}
+                {t(day.labelKey)}
               </button>
             ))}
           </div>
@@ -213,7 +222,7 @@ export function TaskEditorDialog() {
 
       {recurrenceType === "monthly" ? (
         <div className="mt-3">
-          <FieldLabel htmlFor="rule-day">Day of month</FieldLabel>
+          <FieldLabel htmlFor="rule-day">{t("editor.dayOfMonth")}</FieldLabel>
           <Input
             id="rule-day"
             type="number"
@@ -224,14 +233,14 @@ export function TaskEditorDialog() {
             onChange={(event) => setDayOfMonth(event.target.value)}
           />
           <p className="mt-1 text-[11px] text-muted">
-            Months without this day use their last day.
+            {t("editor.dayOfMonthHint")}
           </p>
         </div>
       ) : null}
 
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div>
-          <FieldLabel htmlFor="rule-start">Starts</FieldLabel>
+          <FieldLabel htmlFor="rule-start">{t("editor.starts")}</FieldLabel>
           <Input
             id="rule-start"
             type="date"
@@ -240,7 +249,7 @@ export function TaskEditorDialog() {
           />
         </div>
         <div>
-          <FieldLabel htmlFor="rule-end">Ends (optional)</FieldLabel>
+          <FieldLabel htmlFor="rule-end">{t("editor.ends")}</FieldLabel>
           <Input
             id="rule-end"
             type="date"
@@ -254,12 +263,12 @@ export function TaskEditorDialog() {
 
   const handleSave = async () => {
     if (!title.trim()) {
-      useAppStore.getState().showToast("Give the task a title first", "error");
+      useAppStore.getState().showToast(t("editor.titleRequired"), "error");
       return;
     }
     if (ruleMode && seriesForTask) {
       if (!ruleStart) {
-        useAppStore.getState().showToast("Choose a start date", "error");
+        useAppStore.getState().showToast(t("editor.startRequired"), "error");
         return;
       }
       setSaving(true);
@@ -306,7 +315,7 @@ export function TaskEditorDialog() {
     if (repeatEnabled) {
       if (!ruleStart) {
         setSaving(false);
-        useAppStore.getState().showToast("Choose a start date", "error");
+        useAppStore.getState().showToast(t("editor.startRequired"), "error");
         return;
       }
       const result = await createSeries({
@@ -344,12 +353,12 @@ export function TaskEditorDialog() {
   };
 
   const dialogTitle = ruleMode
-    ? "Edit repeating series"
+    ? t("editor.dialogTitle.editSeries")
     : editing
-      ? "Edit task"
+      ? t("editor.dialogTitle.editTask")
       : repeatEnabled
-        ? "New repeating task"
-        : "New task";
+        ? t("editor.dialogTitle.newSeries")
+        : t("editor.dialogTitle.newTask");
 
   return (
     <>
@@ -359,31 +368,35 @@ export function TaskEditorDialog() {
         title={dialogTitle}
         description={
           ruleMode
-            ? "Future pending instances follow the new rule. Completed history is kept."
+            ? t("editor.description.ruleMode")
             : editing?.recurrenceSeriesId
-              ? "Changes here apply to this instance only."
+              ? t("editor.description.instanceOnly")
               : undefined
         }
         footer={
           <>
             <Button variant="ghost" onClick={closeEditor} disabled={saving}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button variant="primary" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving…" : ruleMode ? "Save series" : "Save task"}
+              {saving
+                ? t("common.saving")
+                : ruleMode
+                  ? t("editor.saveSeries")
+                  : t("editor.saveTask")}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <div>
-            <FieldLabel htmlFor="task-title">Title</FieldLabel>
+            <FieldLabel htmlFor="task-title">{t("editor.titleLabel")}</FieldLabel>
             <Input
               id="task-title"
               autoFocus
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="What needs to be done?"
+              placeholder={t("editor.titlePlaceholder")}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
                   void handleSave();
@@ -393,18 +406,18 @@ export function TaskEditorDialog() {
           </div>
 
           <div>
-            <FieldLabel htmlFor="task-description">Notes</FieldLabel>
+            <FieldLabel htmlFor="task-description">{t("editor.notesLabel")}</FieldLabel>
             <Textarea
               id="task-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Optional details"
+              placeholder={t("editor.notesPlaceholder")}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <FieldLabel htmlFor="task-due">Due date</FieldLabel>
+              <FieldLabel htmlFor="task-due">{t("editor.dueDate")}</FieldLabel>
               <Input
                 id="task-due"
                 type="date"
@@ -414,7 +427,7 @@ export function TaskEditorDialog() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="task-time">Time</FieldLabel>
+              <FieldLabel htmlFor="task-time">{t("editor.time")}</FieldLabel>
               <Input
                 id="task-time"
                 type="time"
@@ -426,7 +439,7 @@ export function TaskEditorDialog() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <FieldLabel htmlFor="task-category">Category</FieldLabel>
+              <FieldLabel htmlFor="task-category">{t("editor.category")}</FieldLabel>
               <Select
                 id="task-category"
                 value={categoryId}
@@ -434,13 +447,13 @@ export function TaskEditorDialog() {
               >
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.name}
+                    {categoryDisplayName(category, language)}
                   </option>
                 ))}
               </Select>
             </div>
             <div>
-              <FieldLabel htmlFor="task-start">Start date (optional)</FieldLabel>
+              <FieldLabel htmlFor="task-start">{t("editor.startDate")}</FieldLabel>
               <Input
                 id="task-start"
                 type="date"
@@ -452,14 +465,14 @@ export function TaskEditorDialog() {
           </div>
 
           <div>
-            <FieldLabel>Priority</FieldLabel>
+            <FieldLabel>{t("editor.priority")}</FieldLabel>
             <div className="flex gap-2">
-              {(["low", "medium", "high"] as Priority[]).map((value) => (
+              {PRIORITY_OPTIONS.map(({ value, labelKey }) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => setPriority(value)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border px-2 py-1.5 text-[11.5px] font-medium capitalize transition-all duration-150 ${
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border px-2 py-1.5 text-[11.5px] font-medium transition-all duration-150 ${
                     priority === value
                       ? "border-accent/50 bg-accent-soft text-accent shadow-[var(--shadow-xs)]"
                       : "border-line bg-surface text-muted hover:border-line-strong hover:text-fg"
@@ -469,7 +482,7 @@ export function TaskEditorDialog() {
                     className="h-[6px] w-[6px] rounded-full"
                     style={{ backgroundColor: `var(--priority-${value})` }}
                   />
-                  {value}
+                  {t(labelKey)}
                 </button>
               ))}
             </div>
@@ -479,14 +492,14 @@ export function TaskEditorDialog() {
             <div className="flex items-center justify-between rounded-[12px] border border-line/80 bg-surface-muted/40 px-3.5 py-2.5">
               <div className="flex items-center gap-2 text-[11.5px] text-muted">
                 <Repeat size={14} />
-                <span>Part of a repeating series</span>
+                <span>{t("editor.seriesNote")}</span>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setRuleMode((value) => !value)}
               >
-                {ruleMode ? "Back to this task" : "Edit rule"}
+                {ruleMode ? t("editor.backToTask") : t("editor.editRule")}
               </Button>
             </div>
           ) : null}
@@ -496,7 +509,7 @@ export function TaskEditorDialog() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm text-fg">
                   <Repeat size={15} className="text-muted" />
-                  Repeat this task
+                  {t("editor.repeatThisTask")}
                 </div>
                 <button
                   type="button"
@@ -526,7 +539,7 @@ export function TaskEditorDialog() {
               {repeatEnabled ? (
                 <p className="flex items-start gap-1.5 text-[11px] text-muted">
                   <Info size={12} className="mt-[1px] shrink-0" />
-                  Instances are generated automatically for the next 30 days.
+                  {t("editor.instancesHint")}
                 </p>
               ) : null}
             </div>
@@ -543,7 +556,7 @@ export function TaskEditorDialog() {
                 onClick={() => setDeleteOpen(true)}
               >
                 <Trash2 size={14} />
-                Delete
+                {t("common.delete")}
               </Button>
             </div>
           ) : null}
@@ -552,13 +565,13 @@ export function TaskEditorDialog() {
 
       <ConfirmDialog
         open={deleteOpen}
-        title="Delete this task?"
+        title={t("task.deleteTitle")}
         description={
           editing?.recurrenceSeriesId && seriesForTask
-            ? "This task is part of a repeating series. Choose what should be removed."
-            : "This cannot be undone."
+            ? t("editor.deleteDescriptionSeries")
+            : t("task.deleteDescription")
         }
-        confirmLabel="Delete"
+        confirmLabel={t("common.delete")}
         danger
         onCancel={() => setDeleteOpen(false)}
         onConfirm={() => {
@@ -572,8 +585,8 @@ export function TaskEditorDialog() {
           editing?.recurrenceSeriesId && seriesForTask
             ? [
                 {
-                  label: "Delete only this task",
-                  description: "The rest of the series stays in place.",
+                  label: t("editor.choice.instance.label"),
+                  description: t("editor.choice.instance.description"),
                   onClick: () => {
                     void deleteTask(editing.id).then(() => {
                       setDeleteOpen(false);
@@ -582,9 +595,8 @@ export function TaskEditorDialog() {
                   },
                 },
                 {
-                  label: "Delete the series, keep existing tasks",
-                  description:
-                    "Stops future occurrences; completed and past tasks are kept.",
+                  label: t("editor.choice.keep.label"),
+                  description: t("editor.choice.keep.description"),
                   onClick: () => {
                     void deleteSeries(seriesForTask.id, "keep").then(() => {
                       setDeleteOpen(false);
@@ -593,8 +605,8 @@ export function TaskEditorDialog() {
                   },
                 },
                 {
-                  label: "Delete the series and all its tasks",
-                  description: "Removes every instance, including history.",
+                  label: t("editor.choice.all.label"),
+                  description: t("editor.choice.all.description"),
                   onClick: () => {
                     void deleteSeries(seriesForTask.id, "all").then(() => {
                       setDeleteOpen(false);
@@ -608,7 +620,7 @@ export function TaskEditorDialog() {
       >
         {editing ? (
           <p className="text-sm text-muted">
-            “{editing.title}” will be removed from Daymark.
+            {t("editor.willRemoveSeries", { title: editing.title })}
           </p>
         ) : null}
       </ConfirmDialog>

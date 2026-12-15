@@ -60,6 +60,7 @@ export const api = {
   toggleWidget: () => invoke<void>("toggle_widget"),
   showManager: (section?: string) =>
     invoke<void>("show_manager", { section: section ?? null }),
+  resizePanel: (height: number) => invoke<void>("resize_panel", { height }),
   setAlwaysOnTop: (enabled: boolean) =>
     invoke<void>("set_always_on_top", { enabled }),
   quitApp: () => invoke<void>("quit_app"),

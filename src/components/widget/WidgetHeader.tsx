@@ -14,6 +14,7 @@ import { api } from "@/services/api";
 import { useAppStore } from "@/stores/appStore";
 import { shortDate, weekdayName } from "@/utils/dates";
 import { isMacOS } from "@/lib/platform";
+import { useI18n } from "@/lib/useI18n";
 import { cn } from "@/lib/utils";
 
 interface WidgetHeaderProps {
@@ -61,6 +62,7 @@ export function WidgetHeader({
   const settings = useAppStore((state) => state.settings);
   const saveSettings = useAppStore((state) => state.saveSettings);
   const requestQuickAdd = useAppStore((state) => state.requestQuickAdd);
+  const { language, t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -105,30 +107,30 @@ export function WidgetHeader({
                 aria-hidden="true"
                 className="h-1.5 w-1.5 rounded-full bg-accent"
               />
-              <span data-tauri-drag-region>{weekdayName(today)}</span>
+              <span data-tauri-drag-region>{weekdayName(today, language)}</span>
               <span className="text-subtle">·</span>
-              <span data-tauri-drag-region>{shortDate(today)}</span>
+              <span data-tauri-drag-region>{shortDate(today, language)}</span>
             </div>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 rounded-[10px] border border-line/70 bg-surface-muted/60 p-0.5">
           <IconButton
-            label="Search tasks"
+            label={t("header.searchTasks")}
             active={searchOpen}
             onClick={() => onSearchOpenChange(!searchOpen)}
           >
             <Search size={14} strokeWidth={2.1} />
           </IconButton>
           <IconButton
-            label="Open manager settings"
+            label={t("header.openManagerSettings")}
             onClick={() => void api.showManager("settings")}
           >
             <Settings size={14} strokeWidth={2.1} />
           </IconButton>
           <div className="relative" ref={menuRef}>
             <IconButton
-              label="More actions"
+              label={t("header.moreActions")}
               active={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
             >
@@ -138,7 +140,7 @@ export function WidgetHeader({
               <div className="menu-surface absolute right-0 top-full z-40 mt-1.5 w-48 rounded-[12px] p-1.5 animate-rise">
                 <MenuItem
                   icon={<LayoutDashboard size={14} />}
-                  label="Open Manager"
+                  label={t("header.openManager")}
                   onClick={() => {
                     setMenuOpen(false);
                     void api.showManager();
@@ -146,7 +148,7 @@ export function WidgetHeader({
                 />
                 <MenuItem
                   icon={<Plus size={14} />}
-                  label="Add task"
+                  label={t("header.addTask")}
                   onClick={() => {
                     setMenuOpen(false);
                     requestQuickAdd();
@@ -154,7 +156,7 @@ export function WidgetHeader({
                 />
                 <MenuItem
                   icon={<Pin size={14} />}
-                  label="Always on top"
+                  label={t("header.alwaysOnTop")}
                   checked={settings.alwaysOnTop}
                   onClick={() => {
                     setMenuOpen(false);
@@ -164,7 +166,11 @@ export function WidgetHeader({
                 <div className="my-1 h-px bg-line/70" />
                 <MenuItem
                   icon={<X size={14} />}
-                  label={isMacOS() ? "Hide to menu bar" : "Hide to tray"}
+                  label={
+                    isMacOS()
+                      ? t("header.hideToMenuBar")
+                      : t("header.hideToTray")
+                  }
                   onClick={() => {
                     setMenuOpen(false);
                     void api.hideWidget();
@@ -174,7 +180,7 @@ export function WidgetHeader({
             ) : null}
           </div>
           <IconButton
-            label="Hide widget"
+            label={t("header.hideWidget")}
             onClick={() => void api.hideWidget()}
           >
             <X size={14} strokeWidth={2.1} />
@@ -195,13 +201,13 @@ export function WidgetHeader({
                 onSearchOpenChange(false);
               }
             }}
-            placeholder="Search tasks…"
+            placeholder={t("header.searchPlaceholder")}
             className="h-9 min-w-0 flex-1 bg-transparent text-[12.5px] text-fg outline-none placeholder:text-subtle"
           />
           {search ? (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t("header.clearSearch")}
               onClick={() => onSearchChange("")}
               className="rounded-[6px] p-1 text-subtle transition-colors hover:bg-line/60 hover:text-fg"
             >

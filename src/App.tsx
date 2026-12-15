@@ -3,17 +3,25 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check } from "lucide-react";
 
 import ManagerPage from "@/pages/ManagerPage";
+import PanelPage from "@/pages/PanelPage";
 import WidgetPage from "@/pages/WidgetPage";
 import { TaskEditorDialog } from "@/components/tasks/TaskEditorDialog";
 import { Toast } from "@/components/ui/Toast";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 
-function resolveWindowLabel(): "widget" | "manager" {
+type WindowLabel = "widget" | "manager" | "panel";
+
+function resolveWindowLabel(): WindowLabel {
   try {
-    return getCurrentWindow().label === "manager" ? "manager" : "widget";
+    const label = getCurrentWindow().label;
+    if (label === "manager" || label === "panel") return label;
+    return "widget";
   } catch {
     const params = new URLSearchParams(window.location.search);
-    return params.get("window") === "manager" ? "manager" : "widget";
+    const label = params.get("window");
+    if (label === "manager" || label === "panel") return label;
+    return "widget";
   }
 }
 
@@ -38,10 +46,18 @@ export default function App() {
   const bootstrap = useAppStore((state) => state.bootstrap);
   const ready = useAppStore((state) => state.ready);
   const bootError = useAppStore((state) => state.bootError);
+  const { t } = useI18n();
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  // The menu bar panel is a transparent frameless popup with its own shell,
+  // including loading and error states, so it renders before the shared
+  // full-window splash screens.
+  if (windowLabel === "panel") {
+    return <PanelPage />;
+  }
 
   if (bootError) {
     return (
@@ -49,7 +65,7 @@ export default function App() {
         <div className="card-surface w-full max-w-sm rounded-[18px] p-6">
           <BrandMark />
           <h1 className="mt-4 font-display text-[16px] font-semibold tracking-[-0.015em] text-fg">
-            Daymark could not start
+            {t("app.couldNotStart")}
           </h1>
           <p className="mt-2 break-words text-[12px] leading-relaxed text-muted">
             {bootError}
@@ -59,7 +75,7 @@ export default function App() {
             onClick={() => window.location.reload()}
             className="mt-5 h-9 rounded-[10px] bg-accent-solid px-4 text-[13px] font-medium text-white shadow-[0_1px_2px_rgba(16,24,40,0.2),inset_0_1px_0_rgba(255,255,255,0.18)] transition-colors hover:bg-accent-solid-hover"
           >
-            Try again
+            {t("common.tryAgain")}
           </button>
         </div>
       </div>

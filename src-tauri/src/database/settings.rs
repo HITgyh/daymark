@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 
 use crate::error::{AppError, AppResult};
 
-use super::models::Settings;
+use super::models::{default_startup_behavior, Settings};
 use super::tasks;
 
 pub fn get(conn: &Connection) -> AppResult<Settings> {
@@ -27,6 +27,16 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         always_on_top: flag(&map, "always_on_top", true),
         launch_at_startup: flag(&map, "launch_at_startup", true),
         default_category_id: category,
+        startup_behavior: map
+            .get("startup_behavior")
+            .cloned()
+            .filter(|value| matches!(value.as_str(), "silent" | "widget" | "manager"))
+            .unwrap_or_else(default_startup_behavior),
+        language: map
+            .get("language")
+            .cloned()
+            .filter(|value| matches!(value.as_str(), "en" | "zh"))
+            .unwrap_or_else(|| "en".into()),
         widget_width: number(&map, "widget_width"),
         widget_height: number(&map, "widget_height"),
         widget_x: number(&map, "widget_x"),
@@ -37,6 +47,14 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
 pub fn save(conn: &Connection, settings: &Settings) -> AppResult<Settings> {
     if !matches!(settings.theme.as_str(), "light" | "dark" | "system") {
         return Err(AppError::validation("theme must be light, dark, or system"));
+    }
+    if !matches!(settings.startup_behavior.as_str(), "silent" | "widget" | "manager") {
+        return Err(AppError::validation(
+            "startup behavior must be silent, widget, or manager",
+        ));
+    }
+    if !matches!(settings.language.as_str(), "en" | "zh") {
+        return Err(AppError::validation("language must be en or zh"));
     }
     tasks::ensure_category(conn, &settings.default_category_id)?;
     for value in [
@@ -80,6 +98,8 @@ pub fn save(conn: &Connection, settings: &Settings) -> AppResult<Settings> {
         "default_category_id",
         &settings.default_category_id,
     )?;
+    set_value(&tx, "startup_behavior", &settings.startup_behavior)?;
+    set_value(&tx, "language", &settings.language)?;
     // Window bounds are owned by save_widget_bounds. The manager's settings
     // snapshot may be older than the latest resize, so saving preferences must
     // not overwrite the bounds mirrored from the widget.
@@ -151,6 +171,13 @@ mod tests {
         assert!(settings.always_on_top);
         assert!(settings.launch_at_startup);
         assert_eq!(settings.default_category_id, "cat-inbox");
+        let expected_startup = if cfg!(target_os = "macos") {
+            "silent"
+        } else {
+            "widget"
+        };
+        assert_eq!(settings.startup_behavior, expected_startup);
+        assert_eq!(settings.language, "en");
     }
 
     #[test]
@@ -160,16 +187,26 @@ mod tests {
         settings.theme = "dark".into();
         settings.always_on_top = false;
         settings.default_category_id = "cat-work".into();
+        settings.startup_behavior = "manager".into();
+        settings.language = "zh".into();
         let saved = save(&conn, &settings).unwrap();
         assert_eq!(saved.theme, "dark");
         assert!(!saved.always_on_top);
         assert_eq!(saved.default_category_id, "cat-work");
+        assert_eq!(saved.startup_behavior, "manager");
+        assert_eq!(saved.language, "zh");
 
         settings.theme = "neon".into();
         assert!(save(&conn, &settings).is_err());
         settings.theme = "light".into();
         settings.default_category_id = "missing".into();
         assert!(save(&conn, &settings).is_err());
+        let mut restored = get(&conn).unwrap();
+        restored.startup_behavior = "sometimes".into();
+        assert!(save(&conn, &restored).is_err());
+        restored.startup_behavior = "silent".into();
+        restored.language = "fr".into();
+        assert!(save(&conn, &restored).is_err());
     }
 
     #[test]

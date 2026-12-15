@@ -2,6 +2,8 @@ export type Priority = "low" | "medium" | "high";
 export type TaskStatus = "pending" | "completed";
 export type RecurrenceType = "daily" | "weekly" | "monthly" | "yearly" | "custom";
 export type Theme = "light" | "dark" | "system";
+export type Language = "en" | "zh";
+export type StartupBehavior = "silent" | "widget" | "manager";
 export type ManagerSection =
   | "today"
   | "upcoming"
@@ -82,6 +84,8 @@ export interface Settings {
   alwaysOnTop: boolean;
   launchAtStartup: boolean;
   defaultCategoryId: string;
+  startupBehavior: StartupBehavior;
+  language: Language;
   widgetWidth: number | null;
   widgetHeight: number | null;
   widgetX: number | null;

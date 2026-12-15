@@ -14,14 +14,44 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Select } from "@/components/ui/Input";
 import { Toggle } from "@/components/ui/Toggle";
 import { api } from "@/services/api";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { cn, errorMessage } from "@/lib/utils";
-import type { Theme } from "@/types";
+import type {
+  Language,
+  StartupBehavior,
+  Theme,
+} from "@/types";
 
-const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
-  { value: "system", label: "System", Icon: Monitor },
+const THEME_OPTIONS: {
+  value: Theme;
+  labelKey: "settingsView.light" | "settingsView.dark" | "settingsView.system";
+  Icon: typeof Sun;
+}[] = [
+  { value: "light", labelKey: "settingsView.light", Icon: Sun },
+  { value: "dark", labelKey: "settingsView.dark", Icon: Moon },
+  { value: "system", labelKey: "settingsView.system", Icon: Monitor },
+];
+
+const LANGUAGE_OPTIONS: {
+  value: Language;
+  labelKey: "settingsView.english" | "settingsView.chinese";
+}[] = [
+  { value: "en", labelKey: "settingsView.english" },
+  { value: "zh", labelKey: "settingsView.chinese" },
+];
+
+const STARTUP_OPTIONS: {
+  value: StartupBehavior;
+  labelKey:
+    | "settingsView.startup.silent"
+    | "settingsView.startup.widget"
+    | "settingsView.startup.manager";
+}[] = [
+  { value: "silent", labelKey: "settingsView.startup.silent" },
+  { value: "widget", labelKey: "settingsView.startup.widget" },
+  { value: "manager", labelKey: "settingsView.startup.manager" },
 ];
 
 function Section({
@@ -83,6 +113,7 @@ export function SettingsView() {
   const importData = useAppStore((state) => state.importData);
   const backupDatabase = useAppStore((state) => state.backupDatabase);
   const showToast = useAppStore((state) => state.showToast);
+  const { language, t } = useI18n();
 
   const [saving, setSaving] = useState<string | null>(null);
   const [importPath, setImportPath] = useState<string | null>(null);
@@ -96,7 +127,7 @@ export function SettingsView() {
         if (active) setDbPath(path);
       })
       .catch(() => {
-        if (active) setDbPath("Unavailable");
+        if (active) setDbPath("");
       });
     return () => {
       active = false;
@@ -115,6 +146,11 @@ export function SettingsView() {
 
   const changeTheme = (theme: Theme) => {
     void run("theme", () => saveSettings({ theme }));
+  };
+
+  const changeLanguage = (next: Language) => {
+    if (next === settings.language) return;
+    void run("language", () => saveSettings({ language: next }));
   };
 
   const handleExport = async () => {
@@ -152,15 +188,15 @@ export function SettingsView() {
   return (
     <div className="space-y-4">
       <Section
-        title="Appearance"
-        description="Choose a theme. System follows your operating system setting."
+        title={t("settingsView.appearance")}
+        description={t("settingsView.appearanceDescription")}
       >
         <Row
-          title="Theme"
-          description="Applies to both the widget and the manager."
+          title={t("settingsView.theme")}
+          description={t("settingsView.themeDescription")}
         >
           <div className="inline-flex gap-0.5 rounded-[10px] border border-line bg-surface-muted p-1">
-            {THEME_OPTIONS.map(({ value, label, Icon }) => {
+            {THEME_OPTIONS.map(({ value, labelKey, Icon }) => {
               const active = settings.theme === value;
               return (
                 <button
@@ -178,7 +214,35 @@ export function SettingsView() {
                   )}
                 >
                   <Icon size={13} />
-                  {label}
+                  {t(labelKey)}
+                </button>
+              );
+            })}
+          </div>
+        </Row>
+        <Row
+          title={t("settingsView.language")}
+          description={t("settingsView.languageDescription")}
+        >
+          <div className="inline-flex gap-0.5 rounded-[10px] border border-line bg-surface-muted p-1">
+            {LANGUAGE_OPTIONS.map(({ value, labelKey }) => {
+              const active = settings.language === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={saving === "language"}
+                  onClick={() => changeLanguage(value)}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[11.5px] font-medium transition-all duration-150",
+                    "disabled:pointer-events-none disabled:opacity-60",
+                    active
+                      ? "bg-surface text-fg shadow-[var(--shadow-xs)]"
+                      : "text-muted hover:text-fg",
+                  )}
+                >
+                  {t(labelKey)}
                 </button>
               );
             })}
@@ -187,17 +251,17 @@ export function SettingsView() {
       </Section>
 
       <Section
-        title="Widget"
-        description="How the floating widget behaves on your desktop."
+        title={t("settingsView.widget")}
+        description={t("settingsView.widgetDescription")}
       >
         <Row
-          title="Always on top"
-          description="Keep the widget above other windows."
+          title={t("settingsView.alwaysOnTop")}
+          description={t("settingsView.alwaysOnTopDescription")}
         >
           <Toggle
             checked={settings.alwaysOnTop}
             disabled={saving === "alwaysOnTop"}
-            label="Always on top"
+            label={t("settingsView.alwaysOnTop")}
             onChange={(checked) => {
               void run("alwaysOnTop", () =>
                 saveSettings({ alwaysOnTop: checked }),
@@ -206,13 +270,13 @@ export function SettingsView() {
           />
         </Row>
         <Row
-          title="Launch at startup"
-          description="Start Daymark when you sign in."
+          title={t("settingsView.launchAtStartup")}
+          description={t("settingsView.launchAtStartupDescription")}
         >
           <Toggle
             checked={settings.launchAtStartup}
             disabled={saving === "startup"}
-            label="Launch at startup"
+            label={t("settingsView.launchAtStartup")}
             onChange={(checked) => {
               void run("startup", () => setLaunchAtStartup(checked));
             }}
@@ -220,13 +284,40 @@ export function SettingsView() {
         </Row>
       </Section>
 
-      <Section title="Defaults">
+      <Section
+        title={t("settingsView.startup")}
+        description={t("settingsView.startupDescription")}
+      >
+        <Row title={t("settingsView.startupLabel")}>
+          <Select
+            aria-label={t("settingsView.startupLabel")}
+            className="h-8 w-60 text-[12.5px]"
+            value={settings.startupBehavior}
+            disabled={saving === "startupBehavior"}
+            onChange={(event) => {
+              const startupBehavior = event.target
+                .value as StartupBehavior;
+              void run("startupBehavior", () =>
+                saveSettings({ startupBehavior }),
+              );
+            }}
+          >
+            {STARTUP_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(option.labelKey)}
+              </option>
+            ))}
+          </Select>
+        </Row>
+      </Section>
+
+      <Section title={t("settingsView.defaults")}>
         <Row
-          title="Default category"
-          description="New tasks and quick adds start in this category."
+          title={t("settingsView.defaultCategory")}
+          description={t("settingsView.defaultCategoryDescription")}
         >
           <Select
-            aria-label="Default category"
+            aria-label={t("settingsView.defaultCategory")}
             className="h-8 w-48 text-[12.5px]"
             value={settings.defaultCategoryId}
             disabled={saving === "defaultCategory"}
@@ -239,7 +330,7 @@ export function SettingsView() {
           >
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name}
+                {categoryDisplayName(category, language)}
               </option>
             ))}
           </Select>
@@ -247,12 +338,12 @@ export function SettingsView() {
       </Section>
 
       <Section
-        title="Data"
-        description="Everything stays on this computer."
+        title={t("settingsView.data")}
+        description={t("settingsView.dataDescription")}
       >
         <Row
-          title="Export data"
-          description="Save tasks and categories as a JSON file."
+          title={t("settingsView.exportData")}
+          description={t("settingsView.exportDescription")}
         >
           <Button
             variant="secondary"
@@ -261,12 +352,12 @@ export function SettingsView() {
             onClick={() => void handleExport()}
           >
             <Download size={14} />
-            Export
+            {t("settingsView.export")}
           </Button>
         </Row>
         <Row
-          title="Import data"
-          description="Bring in data from a Daymark JSON export."
+          title={t("settingsView.importData")}
+          description={t("settingsView.importDescription")}
         >
           <Button
             variant="secondary"
@@ -275,12 +366,12 @@ export function SettingsView() {
             onClick={() => void handlePickImport()}
           >
             <Upload size={14} />
-            Import
+            {t("settingsView.import")}
           </Button>
         </Row>
         <Row
-          title="Back up database"
-          description="Copy the local SQLite database right now."
+          title={t("settingsView.backup")}
+          description={t("settingsView.backupDescription")}
         >
           <Button
             variant="secondary"
@@ -289,25 +380,24 @@ export function SettingsView() {
             onClick={() => void run("backup", () => backupDatabase())}
           >
             <Database size={14} />
-            Back up now
+            {t("settingsView.backupNow")}
           </Button>
         </Row>
         <div className="px-5 py-4">
-          <p className="eyebrow">Database file</p>
+          <p className="eyebrow">{t("settingsView.databaseFile")}</p>
           <div className="mt-2 break-all rounded-[10px] border border-line bg-surface-muted/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-muted">
-            {dbPath}
+            {dbPath || t("common.unavailable")}
           </div>
           <p className="mt-2.5 text-[11px] leading-relaxed text-muted">
-            Imports are validated first and automatically create a database
-            backup before anything changes. Data never leaves this computer.
+            {t("settingsView.dataFootnote")}
           </p>
         </div>
       </Section>
 
-      <Section title="About">
+      <Section title={t("settingsView.about")}>
         <div className="px-5 py-4">
           <p className="text-[12.5px] leading-relaxed text-fg">
-            Daymark 0.1.0 — A local-first desktop todo widget.
+            {t("settingsView.aboutText")}
           </p>
         </div>
       </Section>
@@ -315,8 +405,8 @@ export function SettingsView() {
       <Dialog
         open={importPath !== null}
         onClose={() => setImportPath(null)}
-        title="Import data"
-        description="Choose how to bring in this file. A database backup is created automatically first."
+        title={t("settingsView.importDialogTitle")}
+        description={t("settingsView.importDialogDescription")}
         className="max-w-[460px]"
         footer={
           <Button
@@ -324,7 +414,7 @@ export function SettingsView() {
             onClick={() => setImportPath(null)}
             disabled={saving === "import"}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
         }
       >
@@ -341,11 +431,10 @@ export function SettingsView() {
             className="rounded-[12px] border border-danger/25 bg-danger-soft/50 px-3.5 py-3 text-left transition-all duration-150 hover:border-danger/40 hover:bg-danger-soft disabled:pointer-events-none disabled:opacity-60"
           >
             <span className="block text-[13px] font-medium text-danger">
-              Replace all data
+              {t("settingsView.replaceAll")}
             </span>
             <span className="mt-1 block text-[11.5px] leading-relaxed text-muted">
-              Deletes the current categories, tasks, and series, then imports
-              this file.
+              {t("settingsView.replaceAllDescription")}
             </span>
           </button>
           <button
@@ -355,11 +444,10 @@ export function SettingsView() {
             className="rounded-[12px] border border-line/80 bg-surface px-3.5 py-3 text-left transition-all duration-150 hover:border-line-strong hover:bg-surface-muted/60 disabled:pointer-events-none disabled:opacity-60"
           >
             <span className="block text-[13px] font-medium text-fg">
-              Merge into current data
+              {t("settingsView.merge")}
             </span>
             <span className="mt-1 block text-[11.5px] leading-relaxed text-muted">
-              Keeps existing data. Conflicts may abort the import; everything
-              rolls back.
+              {t("settingsView.mergeDescription")}
             </span>
           </button>
         </div>

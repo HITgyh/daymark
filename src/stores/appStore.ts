@@ -7,11 +7,13 @@ import {
 } from "@tauri-apps/plugin-autostart";
 
 import { api } from "@/services/api";
+import { translate } from "@/lib/i18n";
 import { errorMessage, isTauri } from "@/lib/utils";
 import { todayISO } from "@/utils/dates";
 import type {
   CategoryView,
   CreateTaskInput,
+  Language,
   ManagerSection,
   RecurrenceInput,
   RecurrenceSeries,
@@ -96,6 +98,8 @@ const defaultSettings: Settings = {
   alwaysOnTop: true,
   launchAtStartup: true,
   defaultCategoryId: "cat-inbox",
+  startupBehavior: "silent",
+  language: "en",
   widgetWidth: null,
   widgetHeight: null,
   widgetX: null,
@@ -110,6 +114,12 @@ let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 // Only the newest manager query may write into `tasks`; switching sections
 // quickly can otherwise let a slower response overwrite the newer view.
 let managerRequestSeq = 0;
+
+function applyLanguage(language: Language) {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+  }
+}
 
 function applyTheme(theme: Theme) {
   const resolveDark = () =>
@@ -218,6 +228,7 @@ export const useAppStore = create<AppStore>()((set, get) => ({
       ]);
       set({ settings, categories, widget, series, ready: true, bootError: null });
       applyTheme(settings.theme);
+      applyLanguage(settings.language);
       if (!systemThemeListenerInstalled) {
         window
           .matchMedia("(prefers-color-scheme: dark)")
@@ -270,6 +281,7 @@ export const useAppStore = create<AppStore>()((set, get) => ({
       const settings = await api.getSettings();
       set({ settings });
       applyTheme(settings.theme);
+      applyLanguage(settings.language);
     } catch (error) {
       console.error("daymark: refresh settings failed", error);
     }
@@ -433,6 +445,7 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     const next = { ...previous, ...patch };
     set({ settings: next });
     applyTheme(next.theme);
+    applyLanguage(next.language);
     if (patch.alwaysOnTop !== undefined && isTauri()) {
       try {
         await api.setAlwaysOnTop(patch.alwaysOnTop);
@@ -443,10 +456,12 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     try {
       const saved = await api.saveSettings(next);
       set({ settings: saved });
+      applyLanguage(saved.language);
       return true;
     } catch (error) {
       set({ settings: previous });
       applyTheme(previous.theme);
+      applyLanguage(previous.language);
       get().showToast(errorMessage(error), "error");
       return false;
     }
@@ -479,7 +494,11 @@ export const useAppStore = create<AppStore>()((set, get) => ({
   exportData: async (path) => {
     try {
       const written = await api.exportData(path);
-      get().showToast(`Exported to ${written}`, "success");
+      const language = get().settings.language;
+      get().showToast(
+        translate(language, "toast.exported", { path: written }),
+        "success",
+      );
     } catch (error) {
       get().showToast(errorMessage(error), "error");
     }
@@ -489,8 +508,13 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     try {
       const result = await api.importData(path, mode);
       await get().refreshAll();
+      const language = get().settings.language;
       get().showToast(
-        `Imported ${result.tasks} tasks and ${result.series} series. Backup: ${result.backupPath ?? "created"}`,
+        translate(language, "toast.imported", {
+          tasks: result.tasks,
+          series: result.series,
+          backup: result.backupPath ?? translate(language, "common.created"),
+        }),
         "success",
       );
       return true;
@@ -503,7 +527,11 @@ export const useAppStore = create<AppStore>()((set, get) => ({
   backupDatabase: async () => {
     try {
       const path = await api.backupDatabase();
-      get().showToast(`Database backed up to ${path}`, "success");
+      const language = get().settings.language;
+      get().showToast(
+        translate(language, "toast.backedUp", { path }),
+        "success",
+      );
       return path;
     } catch (error) {
       get().showToast(errorMessage(error), "error");

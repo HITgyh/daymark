@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   addDaysISO,
   dayLabel,
+  formatLongDate,
   formatTime,
   overdueDays,
+  shortDate,
   toDate,
   toISODate,
   weekdayIndex,
+  weekdayName,
 } from "./dates";
 
 describe("date utilities", () => {
@@ -41,5 +44,13 @@ describe("date utilities", () => {
   it("formats wall-clock times", () => {
     expect(formatTime("09:05")).toBe("09:05");
     expect(formatTime(null)).toBe("");
+  });
+
+  it("localizes date labels in Chinese", () => {
+    expect(dayLabel("2026-03-04", "2026-03-04", "zh")).toBe("今天");
+    expect(dayLabel("2026-03-05", "2026-03-04", "zh")).toBe("明天");
+    expect(shortDate("2026-03-04", "zh")).toBe("3月4日");
+    expect(weekdayName("2026-03-04", "zh")).toBe("星期三");
+    expect(formatLongDate("2026-03-04", "zh")).toBe("3月4日 星期三");
   });
 });

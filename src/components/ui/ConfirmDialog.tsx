@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { useI18n } from "@/lib/useI18n";
 
 interface Choice {
   label: string;
@@ -26,14 +27,15 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   danger,
   onConfirm,
   onCancel,
   choices,
   children,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   return (
     <Dialog
       open={open}
@@ -44,11 +46,11 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onCancel}>
-            {cancelLabel}
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           {choices?.length ? null : (
             <Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
-              {confirmLabel}
+              {confirmLabel ?? t("common.confirm")}
             </Button>
           )}
         </>

@@ -112,12 +112,17 @@ below need a human at a Mac.
 - [ ] Because local builds are ad-hoc signed and not notarized, confirm
       Gatekeeper's warning can be bypassed as documented: right-click → Open,
       or `xattr -dr com.apple.quarantine /Applications/Daymark.app`.
-- [ ] Launch Daymark from Applications. The Dock shows the Daymark icon and a
-      check-mark icon appears in the menu bar.
-- [ ] On first run the widget appears near the top-right of the primary
-      display, below the menu bar; it has transparent rounded corners with no
-      white/opaque rectangle behind them.
-- [ ] Manager opens from the widget gear and from the menu bar icon menu.
+- [ ] Launch Daymark from Applications. It starts **silently**: no window
+      appears, no Dock icon appears, and only a check-mark icon appears in the
+      menu bar. The previously active app keeps focus.
+- [ ] Click the menu bar icon to open the tasks panel, then **Open Widget**: the
+      widget appears (restored to its last position/size) and the Dock icon
+      appears while the widget is open. It has transparent rounded corners with
+      no white/opaque rectangle behind them.
+- [ ] Hide the widget (X or **Hide to menu bar**): when the Manager is also
+      hidden, the Dock icon disappears again.
+- [ ] Manager opens from the widget gear and from the panel's **Open Manager**
+      button (or right-click menu).
 - [ ] Data is created at
       `~/Library/Application Support/com.daymark.app/daymark.db`.
 
@@ -130,23 +135,38 @@ below need a human at a Mac.
 - [ ] Disconnect the display where the widget was last placed, restart; the
       widget falls back to the primary display (not off-screen).
 - [ ] Toggle "Always on top" from the more menu; behaviour matches the setting.
-- [ ] Click the widget X; it hides but the process, Dock icon and menu bar icon
-      remain.
+- [ ] Click the widget X; it hides but the process and menu bar icon remain.
 - [ ] Click **Hide to menu bar** in the more menu; the widget hides.
 - [ ] Close the Manager window with the red close button or Cmd+W; it hides and
       reopens from the menu bar icon or widget gear.
 
-## Menu bar and Dock
+## Menu bar panel and Dock
 
-- [ ] Left-click the menu bar icon: the menu opens (Show Widget, Open Manager,
-      Add Task, Settings, Quit Daymark). The icon renders as a crisp
-      monochrome glyph, inverted correctly in both light and dark menu bars.
-- [ ] Show Widget, Open Manager, Add Task, Settings and Quit Daymark all work
-      from the menu.
+- [ ] Left-click the menu bar icon: a compact panel opens centered below the
+      icon showing Today / Overdue / Upcoming read-only task rows (completed
+      tasks struck through; overdue dates shown) and four buttons: Open Widget,
+      Open Today, Settings and Quit App. It never adds a Dock icon while open.
+      The icon renders as a crisp monochrome glyph, inverted correctly in both
+      light and dark menu bars.
+- [ ] With no tasks the panel is compact (~195pt tall); adding tasks grows it
+      to fit, and long lists scroll inside a clamped height without a stray
+      scrollbar when everything fits.
+- [ ] Clicking the menu bar icon again closes the panel; clicking anywhere
+      outside closes it; pressing Escape closes it.
+- [ ] Stop the cursor on the menu bar icon while the panel is open and click it:
+      the panel closes and does not reopen.
+- [ ] **Open Widget** shows the floating widget; **Open Today** opens the
+      manager window on its Today page; **Settings** opens Manager → Settings.
+      Each hides the panel and gives the window focus; the Dock icon appears
+      while either window is open and disappears once all pages are
+      closed/hidden. **Quit App** terminates the process.
+- [ ] Right-click the menu bar icon: the native menu opens (Show Widget, Open
+      Manager, Add Task, Settings, Quit Daymark) and all items work.
 - [ ] Opening the Manager from the menu bar brings the window to the front and
       gives it keyboard focus.
-- [ ] Click the Dock icon with all windows hidden: the widget reappears.
-- [ ] Click the Dock icon while the Manager is open: the Manager is focused.
+- [ ] Click the Dock icon while the Manager/widget is open: the window is
+      focused. With all pages closed there is no Dock icon and Cmd+Tab does not
+      list Daymark.
 - [ ] Cmd+Q quits the process; Cmd+W hides the focused window.
 
 ## macOS conventions
@@ -156,6 +176,24 @@ below need a human at a Mac.
 - [ ] Theme Light/Dark/System updates the Manager title bar and controls;
       System follows the macOS appearance and updates when it changes.
 - [ ] Settings text no longer mentions Windows.
+
+## Startup behavior and language
+
+- [ ] Settings → Startup → On launch offers Silent (menu bar only), Open widget
+      and Open Manager (Today). Change the option, quit, and launch again:
+      - Silent: no window, no Dock icon, only the menu bar icon, previous app
+        keeps focus.
+      - Open widget: the widget appears (restored to its last bounds) with a
+        Dock icon.
+      - Open Manager (Today): the manager window opens on the Today page with a
+        Dock icon.
+- [ ] Settings → Appearance → Language switches between English and 简体中文
+      immediately. Widget, Manager, Settings, dialogs, the menu bar panel,
+      dates/weekday labels, priority labels and untouched preset category
+      names (收件箱/学习/工作/个人/健康) all follow the selected language; the
+      choice persists after restart.
+- [ ] Renaming or recoloring a preset category works in both languages; a
+      renamed category keeps its custom name instead of being auto-translated.
 
 ## Today / Overdue / Upcoming and data safety
 
@@ -170,7 +208,9 @@ below need a human at a Mac.
 - [ ] Settings → Launch at startup off then on; confirm
       `~/Library/LaunchAgents/` contains the Daymark launch agent plist when on
       and it is removed when off.
-- [ ] Log out and back in with the toggle on: Daymark starts automatically.
+- [ ] Log out and back in with the toggle on: Daymark starts automatically in
+      the background — menu bar icon only, no window, no Dock icon, no focus
+      steal.
 - [ ] Log out and back in with the toggle off: Daymark does not start.
 
 ## Uninstall

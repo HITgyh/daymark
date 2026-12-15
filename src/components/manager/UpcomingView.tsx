@@ -3,6 +3,7 @@ import { CalendarRange } from "lucide-react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { TaskLine } from "@/components/manager/TaskLine";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { addDaysISO, dayLabel, shortDate, todayISO, weekdayName } from "@/utils/dates";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export function UpcomingView() {
   const tasks = useAppStore((state) => state.tasks);
   const tasksLoading = useAppStore((state) => state.tasksLoading);
   const loadTasks = useAppStore((state) => state.loadTasks);
+  const { language, t } = useI18n();
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -61,31 +63,41 @@ export function UpcomingView() {
     return (
       <EmptyState
         icon={<CalendarRange size={18} />}
-        title="Nothing coming up"
-        description="Tasks due in the next 30 days will appear here."
+        title={t("upcomingView.emptyTitle")}
+        description={t("upcomingView.emptyDescription")}
       />
     );
   }
 
   return (
     <div className="space-y-5">
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const label = dayLabel(group.date, todayISO(), language);
+        const nearLabels = [
+          t("date.today"),
+          t("date.tomorrow"),
+          t("date.yesterday"),
+        ];
+        const heading = nearLabels.includes(label)
+          ? label
+          : weekdayName(group.date, language);
+        const countLabel =
+          group.items.length === 1
+            ? t("widget.taskCount.one", { count: group.items.length })
+            : t("widget.taskCount.other", { count: group.items.length });
+        return (
         <section key={group.date}>
           <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
             <div className="flex items-baseline gap-2">
               <h2 className="font-display text-[14px] font-semibold tracking-[-0.01em] text-fg">
-                {["Today", "Tomorrow", "Yesterday"].includes(
-                  dayLabel(group.date),
-                )
-                  ? dayLabel(group.date)
-                  : weekdayName(group.date)}
+                {heading}
               </h2>
               <span className="text-[11.5px] text-subtle">
-                {shortDate(group.date)}
+                {shortDate(group.date, language)}
               </span>
             </div>
             <span className="count-pill">
-              {group.items.length} {group.items.length === 1 ? "task" : "tasks"}
+              {countLabel}
             </span>
           </div>
 
@@ -100,7 +112,8 @@ export function UpcomingView() {
             ))}
           </div>
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

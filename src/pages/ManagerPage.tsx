@@ -7,38 +7,39 @@ import { SettingsView } from "@/components/manager/SettingsView";
 import { TodayView } from "@/components/manager/TodayView";
 import { UpcomingView } from "@/components/manager/UpcomingView";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { formatLongDate, todayISO } from "@/utils/dates";
-import type { ManagerSection } from "@/types";
 
-const TITLES: Record<ManagerSection, string> = {
-  today: "Today",
-  upcoming: "Upcoming",
-  all: "All Tasks",
-  categories: "Categories",
-  settings: "Settings",
-};
+const TITLE_KEYS = {
+  today: "manager.today",
+  upcoming: "manager.upcoming",
+  all: "manager.all",
+  categories: "manager.categories",
+  settings: "manager.settings",
+} as const;
 
 export default function ManagerPage() {
   const section = useAppStore((state) => state.managerSection);
   const openEditor = useAppStore((state) => state.openEditor);
+  const { language, t } = useI18n();
 
   let subtitle: string;
   switch (section) {
     case "today":
-      subtitle = formatLongDate(todayISO());
+      subtitle = formatLongDate(todayISO(), language);
       break;
     case "upcoming":
-      subtitle = "Tasks due in the next 30 days";
+      subtitle = t("manager.subtitle.upcoming");
       break;
     case "all":
-      subtitle = "Every task in one place";
+      subtitle = t("manager.subtitle.all");
       break;
     case "categories":
-      subtitle = "Organize tasks by area of focus";
+      subtitle = t("manager.subtitle.categories");
       break;
     case "settings":
-      subtitle = "Preferences and data for Daymark";
+      subtitle = t("manager.subtitle.settings");
       break;
   }
 
@@ -54,7 +55,7 @@ export default function ManagerPage() {
           <header className="mb-7 flex items-start justify-between gap-4">
             <div className="min-w-0">
               <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.025em] text-fg">
-                {TITLES[section]}
+                {t(TITLE_KEYS[section])}
               </h1>
               <p className="mt-1.5 text-[12.5px] text-muted">{subtitle}</p>
             </div>
@@ -65,7 +66,7 @@ export default function ManagerPage() {
                 className="shrink-0"
               >
                 <Plus size={15} />
-                New task
+                {t("manager.newTask")}
               </Button>
             ) : null}
           </header>

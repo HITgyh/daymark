@@ -17,8 +17,9 @@ pub struct AppState {
     pub db_path: std::path::PathBuf,
 }
 
-/// Do not restore the previous visibility: the widget should always start
-/// visible even if the app was quit while hidden to the tray.
+/// Do not restore the previous visibility: startup visibility is decided by
+/// the platform setup (the widget starts visible on Windows/Linux and hidden
+/// behind the menu bar icon on macOS).
 fn window_state_flags() -> tauri_plugin_window_state::StateFlags {
     use tauri_plugin_window_state::StateFlags;
     StateFlags::all() & !StateFlags::VISIBLE
@@ -55,22 +56,42 @@ pub fn run() {
                 db_path,
             });
 
+            let language = current_language(app.handle());
             #[cfg(target_os = "macos")]
-            setup_macos_menu(app)?;
-            tray::setup(app.handle())?;
+            {
+                // Silent start: no window is shown and the Dock icon stays
+                // hidden until the widget or manager window is opened.
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                setup_macos_menu(app.handle(), &language)?;
+            }
+            tray::setup(app.handle(), &language)?;
             create_windows(app.handle())?;
+            apply_window_language(app.handle(), &language);
+            #[cfg(target_os = "macos")]
+            create_panel_window(app.handle())?;
             position_widget_on_launch(app.handle());
             apply_startup_preferences(app.handle());
+            apply_startup_window(app.handle());
             scheduler::spawn(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // Closing either window hides it; only the tray Quit action
-                // actually terminates the application.
+                // Closing a window hides it; only the tray Quit action actually
+                // terminates the application.
                 if matches!(window.label(), "widget" | "manager") {
                     api.prevent_close();
                     let _ = window.hide();
+                    tray::sync_activation_policy(window.app_handle());
+                } else if window.label() == "panel" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::Focused(false) = event {
+                if window.label() == "panel" {
+                    tray::on_panel_blur(window.app_handle());
                 }
             }
         })
@@ -104,6 +125,7 @@ pub fn run() {
             commands::export_data,
             commands::import_data,
             commands::backup_database,
+            commands::resize_panel,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Daymark")
@@ -125,9 +147,10 @@ pub fn run() {
 /// Cmd+C/V/X/A/Z do not work inside the webview's text inputs, and the Window
 /// menu provides the standard Minimize/Zoom/Close items.
 #[cfg(target_os = "macos")]
-fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
+fn setup_macos_menu(app: &tauri::AppHandle, language: &str) -> tauri::Result<()> {
     use tauri::menu::{AboutMetadata, MenuBuilder, SubmenuBuilder};
 
+    let zh = language == "zh";
     let about_metadata = AboutMetadata {
         name: Some("Daymark".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
@@ -135,7 +158,10 @@ fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
         ..Default::default()
     };
     let app_menu = SubmenuBuilder::new(app, "Daymark")
-        .about_with_text("About Daymark", Some(about_metadata))
+        .about_with_text(
+            if zh { "关于 Daymark" } else { "About Daymark" },
+            Some(about_metadata),
+        )
         .separator()
         .services()
         .separator()
@@ -145,7 +171,7 @@ fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
         .separator()
         .quit()
         .build()?;
-    let edit_menu = SubmenuBuilder::new(app, "Edit")
+    let edit_menu = SubmenuBuilder::new(app, if zh { "编辑" } else { "Edit" })
         .undo()
         .redo()
         .separator()
@@ -154,7 +180,7 @@ fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
         .paste()
         .select_all()
         .build()?;
-    let window_menu = SubmenuBuilder::new(app, "Window")
+    let window_menu = SubmenuBuilder::new(app, if zh { "窗口" } else { "Window" })
         .minimize()
         .maximize()
         .separator()
@@ -167,6 +193,40 @@ fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
         .build()?;
     app.set_menu(menu)?;
     Ok(())
+}
+
+fn current_language(app: &tauri::AppHandle) -> String {
+    let state = app.state::<AppState>();
+    let Ok(conn) = state.db.lock() else {
+        return "en".into();
+    };
+    database::settings::get(&conn)
+        .map(|settings| settings.language)
+        .unwrap_or_else(|_| "en".into())
+}
+
+fn apply_window_language(app: &tauri::AppHandle, language: &str) {
+    if let Some(manager) = app.get_webview_window("manager") {
+        let title = if language == "zh" {
+            "Daymark 管理"
+        } else {
+            "Daymark Manager"
+        };
+        let _ = manager.set_title(title);
+    }
+}
+
+/// Updates all native labels (tray menu, macOS application menu, manager
+/// window title) after the interface language setting changes.
+pub(crate) fn refresh_native_language(app: &tauri::AppHandle, language: &str) {
+    if let Err(error) = tray::refresh_language(app, language) {
+        eprintln!("daymark: could not rebuild tray menu: {error}");
+    }
+    apply_window_language(app, language);
+    #[cfg(target_os = "macos")]
+    if let Err(error) = setup_macos_menu(app, language) {
+        eprintln!("daymark: could not rebuild application menu: {error}");
+    }
 }
 
 /// Creates the widget and manager windows after `AppState` is managed.
@@ -183,6 +243,15 @@ fn create_windows(app: &tauri::AppHandle) -> tauri::Result<()> {
             .find(|window| window.label == label)
         {
             let builder = WebviewWindowBuilder::from_config(app, config)?;
+            // macOS starts silently in the menu bar; the widget is created
+            // hidden and shown on demand. Windows and Linux keep showing it at
+            // launch.
+            #[cfg(target_os = "macos")]
+            let builder = if label == "widget" {
+                builder.visible(false).focused(false)
+            } else {
+                builder
+            };
             let window = builder.build()?;
             #[cfg(target_os = "macos")]
             if label == "widget" {
@@ -193,6 +262,36 @@ fn create_windows(app: &tauri::AppHandle) -> tauri::Result<()> {
             }
         }
     }
+    Ok(())
+}
+
+/// macOS only: the frameless popup window shown below the menu bar icon when
+/// it is clicked. It renders the read-only tasks panel and is positioned by
+/// the tray module each time it opens.
+#[cfg(target_os = "macos")]
+fn create_panel_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+    if app.get_webview_window("panel").is_some() {
+        return Ok(());
+    }
+    let window = WebviewWindowBuilder::new(
+        app,
+        "panel",
+        tauri::WebviewUrl::App("index.html".into()),
+    )
+    .title("Daymark")
+    .inner_size(tray::PANEL_WIDTH, tray::PANEL_DEFAULT_HEIGHT)
+    .resizable(false)
+    .maximizable(false)
+    .minimizable(false)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .visible(false)
+    .focused(false)
+    .build()?;
+    let _ = window.set_maximizable(false);
     Ok(())
 }
 
@@ -326,4 +425,36 @@ fn apply_startup_preferences(app: &tauri::AppHandle) {
             let _ = window.set_always_on_top(settings.always_on_top);
         }
     };
+}
+
+/// Opens the window chosen in Settings → Startup behavior. macOS defaults to a
+/// silent menu bar start; Windows/Linux default to the widget. The setting is
+/// read before any window is shown, so "manager" opens the manager directly on
+/// its default Today page.
+fn apply_startup_window(app: &tauri::AppHandle) {
+    let startup_behavior = {
+        let state = app.state::<AppState>();
+        let Ok(conn) = state.db.lock() else {
+            return;
+        };
+        database::settings::get(&conn)
+            .map(|settings| settings.startup_behavior)
+            .unwrap_or_else(|_| database::models::default_startup_behavior())
+    };
+    match startup_behavior.as_str() {
+        "widget" => tray::show_widget(app),
+        "manager" => {
+            // Windows/Linux create the widget visible from config; hide it so
+            // only the chosen window opens.
+            #[cfg(not(target_os = "macos"))]
+            tray::hide_widget(app);
+            tray::show_manager(app, None);
+        }
+        _ => {
+            // macOS already starts hidden in Accessory policy; on Windows/Linux
+            // hide the widget that was shown from config.
+            #[cfg(not(target_os = "macos"))]
+            tray::hide_widget(app);
+        }
+    }
 }

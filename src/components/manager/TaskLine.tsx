@@ -4,6 +4,8 @@ import { CalendarDays, Check, Clock, Pencil, Repeat, Trash2 } from "lucide-react
 import { CategoryDot } from "@/components/common/CategoryDot";
 import { PriorityBadge } from "@/components/common/PriorityBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { formatTime, overdueDays, shortDate, todayISO } from "@/utils/dates";
 import { cn } from "@/lib/utils";
@@ -19,6 +21,7 @@ export function TaskLine({ task }: TaskLineProps) {
   const deleteTask = useAppStore((state) => state.deleteTask);
   const openEditor = useAppStore((state) => state.openEditor);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { language, t } = useI18n();
 
   const category = categories.find((item) => item.id === task.categoryId);
   const completed = task.status === "completed";
@@ -45,7 +48,7 @@ export function TaskLine({ task }: TaskLineProps) {
       >
         <button
           type="button"
-          aria-label={completed ? "Mark task incomplete" : "Complete task"}
+          aria-label={completed ? t("task.markIncomplete") : t("task.complete")}
           aria-checked={completed}
           role="checkbox"
           data-checked={completed}
@@ -78,20 +81,26 @@ export function TaskLine({ task }: TaskLineProps) {
                 style={{ "--cat-color": category.color } as CSSProperties}
               >
                 <CategoryDot color={category.color} size={5} />
-                <span className="max-w-[160px] truncate">{category.name}</span>
+                <span className="max-w-[160px] truncate">
+                  {categoryDisplayName(category, language)}
+                </span>
               </span>
             ) : null}
             <PriorityBadge priority={task.priority} />
             {isOverdue ? (
               <span className="overdue-pill">
                 <CalendarDays size={10} strokeWidth={2.2} />
-                {shortDate(task.dueDate)}
-                {daysLate > 0 ? ` · ${daysLate}d overdue` : ""}
+                {t("task.due", {
+                  date: shortDate(task.dueDate, language),
+                })}
+                {daysLate > 0
+                  ? ` · ${t("task.overdueDays", { days: daysLate })}`
+                  : ""}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <CalendarDays size={11} strokeWidth={2} />
-                {shortDate(task.dueDate)}
+                {shortDate(task.dueDate, language)}
               </span>
             )}
             {task.dueTime ? (
@@ -102,7 +111,7 @@ export function TaskLine({ task }: TaskLineProps) {
             ) : null}
             {task.recurrenceSeriesId ? (
               <span
-                title="Repeating task"
+                title={t("task.repeating")}
                 className="inline-flex items-center text-muted"
               >
                 <Repeat size={11} strokeWidth={2} />
@@ -114,8 +123,8 @@ export function TaskLine({ task }: TaskLineProps) {
         <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
           <button
             type="button"
-            aria-label="Edit task"
-            title="Edit"
+            aria-label={t("task.edit")}
+            title={t("common.edit")}
             onClick={(event) => {
               event.stopPropagation();
               openEditor(task);
@@ -126,8 +135,8 @@ export function TaskLine({ task }: TaskLineProps) {
           </button>
           <button
             type="button"
-            aria-label="Delete task"
-            title="Delete"
+            aria-label={t("task.delete")}
+            title={t("common.delete")}
             onClick={(event) => {
               event.stopPropagation();
               setConfirmOpen(true);
@@ -141,16 +150,18 @@ export function TaskLine({ task }: TaskLineProps) {
 
       <ConfirmDialog
         open={confirmOpen}
-        title="Delete this task?"
-        description="This cannot be undone."
-        confirmLabel="Delete"
+        title={t("task.deleteTitle")}
+        description={t("task.deleteDescription")}
+        confirmLabel={t("common.delete")}
         danger
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => {
           void deleteTask(task.id).then(() => setConfirmOpen(false));
         }}
       >
-        <p className="text-[13px] text-muted">“{task.title}” will be removed.</p>
+        <p className="text-[13px] text-muted">
+          {t("task.willBeRemoved", { title: task.title })}
+        </p>
       </ConfirmDialog>
     </>
   );

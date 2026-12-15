@@ -3,6 +3,7 @@ import { CalendarDays } from "lucide-react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { TaskLine } from "@/components/manager/TaskLine";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { todayISO } from "@/utils/dates";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,7 @@ export function TodayView() {
   const tasks = useAppStore((state) => state.tasks);
   const tasksLoading = useAppStore((state) => state.tasksLoading);
   const loadTasks = useAppStore((state) => state.loadTasks);
+  const { t } = useI18n();
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -38,8 +40,8 @@ export function TodayView() {
     return (
       <EmptyState
         icon={<CalendarDays size={18} />}
-        title="Nothing planned for today"
-        description="Add a task to get started."
+        title={t("todayView.emptyTitle")}
+        description={t("todayView.emptyDescription")}
       />
     );
   }
@@ -49,10 +51,12 @@ export function TodayView() {
       <div className="card-surface mb-4 flex items-center gap-4 rounded-[14px] px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex items-baseline justify-between gap-3">
-            <span className="text-[11.5px] text-muted">Daily progress</span>
+            <span className="text-[11.5px] text-muted">
+              {t("todayView.dailyProgress")}
+            </span>
             <span className="text-[11.5px] tabular-nums text-muted">
-              <span className="font-medium text-fg">{completed}</span> of{" "}
-              {total} completed
+              <span className="font-medium text-fg">{completed}</span>{" "}
+              {t("todayView.ofTotal", { total })}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-line/60">

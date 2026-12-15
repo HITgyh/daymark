@@ -47,6 +47,8 @@ export function makeSettings(overrides: Partial<Settings> = {}): Settings {
     alwaysOnTop: true,
     launchAtStartup: true,
     defaultCategoryId: "cat-inbox",
+    startupBehavior: "silent",
+    language: "en",
     widgetWidth: null,
     widgetHeight: null,
     widgetX: null,

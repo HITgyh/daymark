@@ -172,6 +172,21 @@ pub struct WidgetData {
     pub show_upcoming: bool,
 }
 
+/// Platform default for the startup behavior setting when the key has never
+/// been saved: macOS starts silently in the menu bar, while Windows/Linux keep
+/// their existing behavior of opening the widget.
+pub fn default_startup_behavior() -> String {
+    if cfg!(target_os = "macos") {
+        "silent".to_string()
+    } else {
+        "widget".to_string()
+    }
+}
+
+fn default_language() -> String {
+    "en".to_string()
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -179,6 +194,12 @@ pub struct Settings {
     pub always_on_top: bool,
     pub launch_at_startup: bool,
     pub default_category_id: String,
+    /// "silent" | "widget" | "manager".
+    #[serde(default = "default_startup_behavior")]
+    pub startup_behavior: String,
+    /// "en" | "zh".
+    #[serde(default = "default_language")]
+    pub language: String,
     pub widget_width: Option<i64>,
     pub widget_height: Option<i64>,
     pub widget_x: Option<i64>,

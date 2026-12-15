@@ -4,6 +4,8 @@ import { Check, Clock, Pencil, Trash2 } from "lucide-react";
 import { CategoryDot } from "@/components/common/CategoryDot";
 import { PriorityBadge } from "@/components/common/PriorityBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { categoryDisplayName } from "@/lib/categories";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { formatTime, overdueDays, shortDate } from "@/utils/dates";
 import { cn } from "@/lib/utils";
@@ -20,6 +22,7 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
   const deleteTask = useAppStore((state) => state.deleteTask);
   const openEditor = useAppStore((state) => state.openEditor);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { language, t } = useI18n();
 
   const category = categories.find((item) => item.id === task.categoryId);
   const completed = task.status === "completed";
@@ -44,7 +47,9 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
       >
         <button
           type="button"
-          aria-label={completed ? "Mark task incomplete" : "Complete task"}
+          aria-label={
+            completed ? t("task.markIncomplete") : t("task.complete")
+          }
           aria-checked={completed}
           role="checkbox"
           data-checked={completed}
@@ -77,7 +82,9 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
                 style={{ "--cat-color": category.color } as CSSProperties}
               >
                 <CategoryDot color={category.color} size={5} />
-                <span className="narrow-hide truncate">{category.name}</span>
+                <span className="narrow-hide truncate">
+                  {categoryDisplayName(category, language)}
+                </span>
               </span>
             ) : null}
             <PriorityBadge priority={task.priority} showLabel={false} />
@@ -89,8 +96,10 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
             ) : null}
             {overdue ? (
               <span className="overdue-pill">
-                Due {shortDate(task.dueDate)}
-                {daysLate > 0 ? ` · ${daysLate}d overdue` : ""}
+                {t("task.due", { date: shortDate(task.dueDate, language) })}
+                {daysLate > 0
+                  ? ` · ${t("task.overdueDays", { days: daysLate })}`
+                  : ""}
               </span>
             ) : null}
           </div>
@@ -99,8 +108,8 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
         <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
           <button
             type="button"
-            aria-label="Edit task"
-            title="Edit"
+            aria-label={t("task.edit")}
+            title={t("common.edit")}
             onClick={(event) => {
               event.stopPropagation();
               openEditor(task);
@@ -111,8 +120,8 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
           </button>
           <button
             type="button"
-            aria-label="Delete task"
-            title="Delete"
+            aria-label={t("task.delete")}
+            title={t("common.delete")}
             onClick={(event) => {
               event.stopPropagation();
               setConfirmOpen(true);
@@ -126,16 +135,18 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
 
       <ConfirmDialog
         open={confirmOpen}
-        title="Delete this task?"
-        description="This cannot be undone."
-        confirmLabel="Delete"
+        title={t("task.deleteTitle")}
+        description={t("task.deleteDescription")}
+        confirmLabel={t("common.delete")}
         danger
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => {
           void deleteTask(task.id).then(() => setConfirmOpen(false));
         }}
       >
-        <p className="text-[13px] text-muted">“{task.title}” will be removed.</p>
+        <p className="text-[13px] text-muted">
+          {t("task.willBeRemoved", { title: task.title })}
+        </p>
       </ConfirmDialog>
     </>
   );

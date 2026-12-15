@@ -4,6 +4,9 @@ import {
   format,
   parse,
 } from "date-fns";
+import { zhCN } from "date-fns/locale";
+
+import type { Language } from "@/types";
 
 /** Parses `YYYY-MM-DD` as a local calendar date (no UTC shifting). */
 export function toDate(iso: string): Date {
@@ -33,35 +36,63 @@ export function overdueDays(iso: string, today = todayISO()): number {
   return Math.max(0, differenceInCalendarDays(toDate(today), toDate(iso)));
 }
 
-export function formatLongDate(iso: string): string {
-  return format(toDate(iso), "EEEE, MMMM d");
+export function formatLongDate(
+  iso: string,
+  language: Language = "en",
+): string {
+  const date = toDate(iso);
+  if (language === "zh") {
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${weekdayName(iso, language)}`;
+  }
+  return format(date, "EEEE, MMMM d");
 }
 
-export function weekdayName(iso: string): string {
-  return format(toDate(iso), "EEEE");
+export function weekdayName(iso: string, language: Language = "en"): string {
+  const date = toDate(iso);
+  return language === "zh"
+    ? format(date, "EEEE", { locale: zhCN })
+    : format(date, "EEEE");
 }
 
-export function shortDate(iso: string): string {
-  return format(toDate(iso), "MMM d");
+export function shortDate(iso: string, language: Language = "en"): string {
+  const date = toDate(iso);
+  if (language === "zh") {
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+  return format(date, "MMM d");
 }
 
-export function weekdayShort(iso: string): string {
-  return format(toDate(iso), "EEE");
+export function weekdayShort(iso: string, language: Language = "en"): string {
+  const date = toDate(iso);
+  return language === "zh"
+    ? format(date, "EEE", { locale: zhCN })
+    : format(date, "EEE");
 }
 
-export function monthYear(iso: string): string {
-  return format(toDate(iso), "MMMM yyyy");
+export function monthYear(iso: string, language: Language = "en"): string {
+  const date = toDate(iso);
+  if (language === "zh") {
+    return `${date.getFullYear()}年${date.getMonth() + 1}月`;
+  }
+  return format(date, "MMMM yyyy");
 }
 
 /**
  * Human label for an upcoming date relative to today: `Today`, `Tomorrow`,
- * otherwise `EEE, MMM d`.
+ * otherwise `EEE, MMM d` (localized).
  */
-export function dayLabel(iso: string, today = todayISO()): string {
+export function dayLabel(
+  iso: string,
+  today = todayISO(),
+  language: Language = "en",
+): string {
   const diff = differenceInCalendarDays(toDate(iso), toDate(today));
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  if (diff === -1) return "Yesterday";
+  if (diff === 0) return language === "zh" ? "今天" : "Today";
+  if (diff === 1) return language === "zh" ? "明天" : "Tomorrow";
+  if (diff === -1) return language === "zh" ? "昨天" : "Yesterday";
+  if (language === "zh") {
+    return `${shortDate(iso, language)} ${weekdayShort(iso, language)}`;
+  }
   return format(toDate(iso), "EEE, MMM d");
 }
 

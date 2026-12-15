@@ -1,10 +1,12 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { cn } from "@/lib/utils";
 
 export function Toast() {
   const toast = useAppStore((state) => state.toast);
   const clearToast = useAppStore((state) => state.clearToast);
+  const { t } = useI18n();
 
   if (!toast) return null;
 
@@ -40,7 +42,7 @@ export function Toast() {
           type="button"
           onClick={clearToast}
           className="ml-1 shrink-0 rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
-          aria-label="Dismiss notification"
+          aria-label={t("common.dismiss")}
         >
           <X size={13} />
         </button>
