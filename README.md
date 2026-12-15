@@ -112,11 +112,26 @@ validation and rollback.
 
 CI (`.github/workflows/ci.yml`) runs on `windows-latest` and `macos-latest`:
 `npm ci`, `npm test`, `npm run build`, `cargo test`, `npm run tauri build`, and
-uploads the Windows installers and the macOS DMG as artifacts. On every push to
-`main`/`master` (and on manual `workflow_dispatch` runs) a final `release` job
-publishes a GitHub Release tagged `v<version>` (from `package.json`) with the
-Windows `.exe`/`.msi` and the macOS `.dmg` attached, updating the existing
-release assets when the version has not changed.
+uploads the Windows installers and the macOS DMG as artifacts.
+
+**Releasing by tag:** push a tag matching `v*` (for example `v0.1.1`) and the
+workflow builds all platform bundles and runs the final `release` job, which
+creates a GitHub Release named after the pushed tag with the Windows
+`.exe`/`.msi` and the macOS `.dmg` attached:
+
+```bash
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+Re-running the workflow for an existing tag updates that release's assets
+(clobber). Manual `workflow_dispatch` runs also publish a release using
+`v<version>` from `package.json`. Ordinary branch pushes and pull requests run
+tests/builds only, without creating a release. Make sure `package.json` (and
+`tauri.conf.json` / `Cargo.toml`) version matches the tag before tagging; the
+bundled artifacts carry the package version. If the release step fails with a
+permission error, enable **Settings → Actions → General → Workflow permissions →
+Read and write permissions** (or add a PAT with `contents: write`).
 
 ## Build and install
 
