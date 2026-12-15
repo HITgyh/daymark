@@ -55,6 +55,8 @@ pub fn run() {
                 db_path,
             });
 
+            #[cfg(target_os = "macos")]
+            setup_macos_menu(app)?;
             tray::setup(app.handle())?;
             create_windows(app.handle())?;
             position_widget_on_launch(app.handle());
@@ -103,8 +105,68 @@ pub fn run() {
             commands::import_data,
             commands::backup_database,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Daymark");
+        .build(tauri::generate_context!())
+        .expect("error while running Daymark")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows,
+                ..
+            } = event
+            {
+                tray::handle_reopen(app_handle, has_visible_windows);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
+}
+
+/// macOS only: installs the native application menu. Without an Edit menu,
+/// Cmd+C/V/X/A/Z do not work inside the webview's text inputs, and the Window
+/// menu provides the standard Minimize/Zoom/Close items.
+#[cfg(target_os = "macos")]
+fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{AboutMetadata, MenuBuilder, SubmenuBuilder};
+
+    let about_metadata = AboutMetadata {
+        name: Some("Daymark".into()),
+        version: Some(env!("CARGO_PKG_VERSION").into()),
+        copyright: Some("Copyright © 2026 Daymark".into()),
+        ..Default::default()
+    };
+    let app_menu = SubmenuBuilder::new(app, "Daymark")
+        .about_with_text("About Daymark", Some(about_metadata))
+        .separator()
+        .services()
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()?;
+    let edit_menu = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+    let window_menu = SubmenuBuilder::new(app, "Window")
+        .minimize()
+        .maximize()
+        .separator()
+        .close_window()
+        .build()?;
+    let menu = MenuBuilder::new(app)
+        .item(&app_menu)
+        .item(&edit_menu)
+        .item(&window_menu)
+        .build()?;
+    app.set_menu(menu)?;
+    Ok(())
 }
 
 /// Creates the widget and manager windows after `AppState` is managed.
@@ -120,7 +182,15 @@ fn create_windows(app: &tauri::AppHandle) -> tauri::Result<()> {
             .iter()
             .find(|window| window.label == label)
         {
-            WebviewWindowBuilder::from_config(app, config)?.build()?;
+            let builder = WebviewWindowBuilder::from_config(app, config)?;
+            let window = builder.build()?;
+            #[cfg(target_os = "macos")]
+            if label == "widget" {
+                // The frameless widget is dragged via its header; disabling
+                // maximize stops macOS from zooming it on a title-bar double
+                // click while keeping edge/corner resizing intact.
+                let _ = window.set_maximizable(false);
+            }
         }
     }
     Ok(())
@@ -235,7 +305,7 @@ fn rect_is_visible(
 }
 
 fn apply_startup_preferences(app: &tauri::AppHandle) {
-    // Never register the dev binary as a Windows startup entry.
+    // Never register the dev binary as a startup entry.
     if tauri::is_dev() {
         return;
     }

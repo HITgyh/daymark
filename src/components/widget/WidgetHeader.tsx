@@ -13,6 +13,7 @@ import {
 import { api } from "@/services/api";
 import { useAppStore } from "@/stores/appStore";
 import { shortDate, weekdayName } from "@/utils/dates";
+import { isMacOS } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 interface WidgetHeaderProps {
@@ -163,7 +164,7 @@ export function WidgetHeader({
                 <div className="my-1 h-px bg-line/70" />
                 <MenuItem
                   icon={<X size={14} />}
-                  label="Hide to tray"
+                  label={isMacOS() ? "Hide to menu bar" : "Hide to tray"}
                   onClick={() => {
                     setMenuOpen(false);
                     void api.hideWidget();

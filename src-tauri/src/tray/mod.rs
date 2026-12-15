@@ -1,8 +1,11 @@
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
-    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    tray::{TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager,
 };
+
+#[cfg(not(target_os = "macos"))]
+use tauri::tray::{MouseButton, MouseButtonState};
 
 pub const EVENT_ADD_TASK: &str = "daymark:add-task";
 pub const EVENT_NAVIGATE: &str = "daymark:navigate";
@@ -27,16 +30,25 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
+    // macOS menu bar icons should be monochrome template images so the system
+    // can invert them for light and dark menu bars. The @2x (44px) asset is
+    // drawn at 22pt by tray-icon, giving a crisp Retina menu bar glyph. Other
+    // platforms use the full-color app icon.
+    #[cfg(target_os = "macos")]
+    let icon = tauri::image::Image::from_bytes(include_bytes!("../../icons/tray-template@2x.png"))
+        .expect("bundled menu bar icon is a valid PNG");
+    #[cfg(not(target_os = "macos"))]
     let icon = app.default_window_icon().cloned().unwrap_or_else(|| {
         tauri::image::Image::from_bytes(include_bytes!("../../icons/32x32.png"))
             .expect("bundled tray icon is a valid PNG")
     });
 
-    TrayIconBuilder::with_id("daymark")
-        .icon(icon)
+    let builder = TrayIconBuilder::with_id("daymark")
         .tooltip("Daymark")
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        // macOS convention: clicking the menu bar icon opens the menu.
+        // Windows: left click toggles the widget, right click opens the menu.
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show_widget" => show_widget(app),
             "open_manager" => show_manager(app, None),
@@ -49,18 +61,34 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                toggle_widget(tray.app_handle());
-            }
-        })
-        .build(app)?;
+            toggle_on_tray_left_click(tray.app_handle(), &event);
+        });
+
+    // `icon_templated` also works on other platforms (it falls back to a
+    // regular icon), but only macOS passes the monochrome template image.
+    #[cfg(target_os = "macos")]
+    let builder = builder.icon_templated(icon);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.icon(icon);
+
+    builder.build(app)?;
     Ok(())
 }
+
+#[cfg(not(target_os = "macos"))]
+fn toggle_on_tray_left_click(app: &AppHandle, event: &TrayIconEvent) {
+    if let TrayIconEvent::Click {
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        ..
+    } = event
+    {
+        toggle_widget(app);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn toggle_on_tray_left_click(_app: &AppHandle, _event: &TrayIconEvent) {}
 
 pub fn show_widget(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("widget") {
@@ -95,4 +123,21 @@ pub fn show_manager(app: &AppHandle, section: Option<&str>) {
             let _ = app.emit(EVENT_NAVIGATE, section.to_string());
         }
     }
+}
+
+/// macOS calls this when the Dock icon is clicked. With no visible windows,
+/// bring the widget back; otherwise focus the window that is already open.
+#[cfg(target_os = "macos")]
+pub fn handle_reopen(app: &AppHandle, has_visible_windows: bool) {
+    if has_visible_windows {
+        for label in ["manager", "widget"] {
+            if let Some(window) = app.get_webview_window(label) {
+                if window.is_visible().unwrap_or(false) {
+                    let _ = window.set_focus();
+                    return;
+                }
+            }
+        }
+    }
+    show_widget(app);
 }

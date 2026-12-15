@@ -21,11 +21,15 @@ Migration history:
 Default location:
 
 ```
-%APPDATA%\com.daymark.app\daymark.db
+Windows: %APPDATA%\com.daymark.app\daymark.db
+macOS:   ~/Library/Application Support/com.daymark.app/daymark.db
 ```
 
 with WAL sidecars (`daymark.db-wal`, `daymark.db-shm`) and an optional
-`backups\` folder managed by the app.
+`backups/` folder managed by the app next to the database. On macOS
+`app_config_dir` and `app_data_dir` resolve to the same
+`~/Library/Application Support/com.daymark.app` folder, so the window-state
+file lives there too.
 
 ## Time and identity conventions
 

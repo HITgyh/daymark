@@ -117,9 +117,9 @@ function applyTheme(theme: Theme) {
     (theme === "system" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", resolveDark());
-  // Keep the native Windows title bar (and window chrome) in step with the
-  // in-app theme instead of always following the OS. "system" passes null so
-  // the title bar continues to follow Windows itself.
+  // Keep the native title bar (and window chrome) in step with the in-app
+  // theme instead of always following the OS. "system" passes null so the
+  // title bar continues to follow the OS itself.
   if (isTauri()) {
     void getCurrentWindow()
       .setTheme(theme === "system" ? null : theme)

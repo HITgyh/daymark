@@ -153,7 +153,7 @@ export function SettingsView() {
     <div className="space-y-4">
       <Section
         title="Appearance"
-        description="Choose a theme. System follows your Windows setting."
+        description="Choose a theme. System follows your operating system setting."
       >
         <Row
           title="Theme"
@@ -207,7 +207,7 @@ export function SettingsView() {
         </Row>
         <Row
           title="Launch at startup"
-          description="Start Daymark when you sign in to Windows."
+          description="Start Daymark when you sign in."
         >
           <Toggle
             checked={settings.launchAtStartup}
@@ -248,7 +248,7 @@ export function SettingsView() {
 
       <Section
         title="Data"
-        description="Everything stays on this PC."
+        description="Everything stays on this computer."
       >
         <Row
           title="Export data"
@@ -307,7 +307,7 @@ export function SettingsView() {
       <Section title="About">
         <div className="px-5 py-4">
           <p className="text-[12.5px] leading-relaxed text-fg">
-            Daymark 0.1.0 — A local-first desktop todo widget for Windows 11.
+            Daymark 0.1.0 — A local-first desktop todo widget.
           </p>
         </div>
       </Section>

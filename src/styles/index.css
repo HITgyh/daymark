@@ -3,9 +3,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system,
+    BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text",
-    "Segoe UI", system-ui, sans-serif;
+    "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui,
+    sans-serif;
 }
 
 @theme inline {

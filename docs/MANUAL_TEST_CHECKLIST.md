@@ -96,3 +96,87 @@ multi-monitor DPI, MSI flow).
 - [ ] Uninstall from Settings → Apps. The NSIS uninstaller shows the message
       that user data is preserved.
 - [ ] `%APPDATA%\com.daymark.app` still exists after uninstall.
+
+---
+
+# macOS acceptance checklist
+
+Items specific to the macOS build (Apple Silicon or Intel). Automated tests and
+the ad-hoc signed `.app`/`.dmg` build are verified in CI; the interactive items
+below need a human at a Mac.
+
+## Install and launch
+
+- [ ] Open `src-tauri/target/release/bundle/dmg/Daymark_0.1.0_<arch>.dmg` and
+      drag **Daymark** onto **Applications**.
+- [ ] Because local builds are ad-hoc signed and not notarized, confirm
+      Gatekeeper's warning can be bypassed as documented: right-click → Open,
+      or `xattr -dr com.apple.quarantine /Applications/Daymark.app`.
+- [ ] Launch Daymark from Applications. The Dock shows the Daymark icon and a
+      check-mark icon appears in the menu bar.
+- [ ] On first run the widget appears near the top-right of the primary
+      display, below the menu bar; it has transparent rounded corners with no
+      white/opaque rectangle behind them.
+- [ ] Manager opens from the widget gear and from the menu bar icon menu.
+- [ ] Data is created at
+      `~/Library/Application Support/com.daymark.app/daymark.db`.
+
+## Widget behaviour
+
+- [ ] Drag the widget by its header; restart; position is restored.
+- [ ] Double-click the widget header: the window must not zoom or maximize.
+- [ ] Resize from edges/corners; restart; size is restored.
+- [ ] Move the widget to another display, quit, restart; it reopens there.
+- [ ] Disconnect the display where the widget was last placed, restart; the
+      widget falls back to the primary display (not off-screen).
+- [ ] Toggle "Always on top" from the more menu; behaviour matches the setting.
+- [ ] Click the widget X; it hides but the process, Dock icon and menu bar icon
+      remain.
+- [ ] Click **Hide to menu bar** in the more menu; the widget hides.
+- [ ] Close the Manager window with the red close button or Cmd+W; it hides and
+      reopens from the menu bar icon or widget gear.
+
+## Menu bar and Dock
+
+- [ ] Left-click the menu bar icon: the menu opens (Show Widget, Open Manager,
+      Add Task, Settings, Quit Daymark). The icon renders as a crisp
+      monochrome glyph, inverted correctly in both light and dark menu bars.
+- [ ] Show Widget, Open Manager, Add Task, Settings and Quit Daymark all work
+      from the menu.
+- [ ] Opening the Manager from the menu bar brings the window to the front and
+      gives it keyboard focus.
+- [ ] Click the Dock icon with all windows hidden: the widget reappears.
+- [ ] Click the Dock icon while the Manager is open: the Manager is focused.
+- [ ] Cmd+Q quits the process; Cmd+W hides the focused window.
+
+## macOS conventions
+
+- [ ] In the task editor and search inputs, Cmd+C / Cmd+V / Cmd+X / Cmd+A /
+      Cmd+Z work (native Edit menu).
+- [ ] Theme Light/Dark/System updates the Manager title bar and controls;
+      System follows the macOS appearance and updates when it changes.
+- [ ] Settings text no longer mentions Windows.
+
+## Today / Overdue / Upcoming and data safety
+
+- [ ] Re-run the platform-neutral sections above (quick add, complete,
+      overdue, upcoming, categories, repeating tasks, search, export/import,
+      backup) on macOS; behaviour matches Windows.
+- [ ] Database backup appears under
+      `~/Library/Application Support/com.daymark.app/backups/`.
+
+## Autostart
+
+- [ ] Settings → Launch at startup off then on; confirm
+      `~/Library/LaunchAgents/` contains the Daymark launch agent plist when on
+      and it is removed when off.
+- [ ] Log out and back in with the toggle on: Daymark starts automatically.
+- [ ] Log out and back in with the toggle off: Daymark does not start.
+
+## Uninstall
+
+- [ ] Move `/Applications/Daymark.app` to the Trash.
+- [ ] `~/Library/Application Support/com.daymark.app` still exists (user data
+      is preserved); delete it manually to remove tasks, settings and backups.
+- [ ] Remove any leftover Daymark launch agent in `~/Library/LaunchAgents/` if
+      autostart was enabled.

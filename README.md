@@ -1,10 +1,10 @@
 # Daymark
 
-Daymark is a lightweight, local-first desktop todo widget for Windows 11. The
-widget stays on your desktop, shows today's plans, exposes overdue work, and
-switches to the next two days only when today has no plans at all. It supports
-repeating tasks, categories, search, backup/restore, a full manager window,
-system tray integration and launch at startup.
+Daymark is a lightweight, local-first desktop todo widget for Windows 11 and
+macOS. The widget stays on your desktop, shows today's plans, exposes overdue
+work, and switches to the next two days only when today has no plans at all. It
+supports repeating tasks, categories, search, backup/restore, a full manager
+window, system tray / menu bar integration and launch at startup.
 
 Built with **Tauri 2 + Rust + React 19 + TypeScript + SQLite**. No account, no
 cloud, no telemetry.
@@ -12,7 +12,8 @@ cloud, no telemetry.
 ## Features
 
 - **Desktop widget** — frameless, draggable, resizable, optional always-on-top,
-  remembers its position and size, light/dark/system theme, hides to tray.
+  remembers its position and size, light/dark/system theme, hides to tray (menu
+  bar on macOS).
 - **Today / Overdue / Upcoming** — today's tasks (including completed ones),
   independently detected overdue tasks sorted by original due date, and the next
   two days shown only when today has no tasks. Updates automatically across
@@ -29,16 +30,20 @@ cloud, no telemetry.
   Settings.
 - **Data safety** — JSON export/import with validation and pre-import backup,
   manual SQLite backups, transactional writes, versioned schema migrations.
-- **System integration** — tray menu, single instance, autostart, desktop and
-  Start Menu shortcuts, window-state restore with on-screen validation.
-- **Themes** — light, dark or follow Windows; the native title bar follows the
-  selected in-app theme.
+- **System integration** — tray menu (menu bar on macOS), single instance,
+  autostart, desktop and Start Menu shortcuts on Windows, native macOS
+  application menu and Dock reopen, window-state restore with on-screen
+  validation.
+- **Themes** — light, dark or follow the system; the native title bar follows
+  the selected in-app theme.
 
 > The reminder/notification feature was intentionally removed. Daymark is a
 > quiet planner: tasks have due dates and times, but the app does not schedule
-> alerts or Windows notifications.
+> alerts or system notifications.
 
 ## Requirements
+
+### Windows
 
 - Windows 11 (tested with WebView2 Runtime 158)
 - Node.js 20+ (tested with 24.11.1) and npm
@@ -46,6 +51,13 @@ cloud, no telemetry.
   with the "Desktop development with C++" workload
 - Network access on the first installer build (Tauri downloads NSIS/WiX
   tooling)
+
+### macOS
+
+- macOS 11 or later (tested on macOS 15.8, Apple Silicon)
+- Xcode Command Line Tools (`xcode-select --install`)
+- Node.js 20+ and npm
+- Rust stable toolchain via [rustup](https://rustup.rs)
 
 ## Development
 
@@ -55,8 +67,8 @@ npm run tauri dev
 ```
 
 `tauri dev` starts Vite on port 1420 and launches both windows. The widget is
-shown first; use the tray icon or the widget's settings button to open the
-manager. Dev builds do not register Windows autostart entries.
+shown first; use the tray / menu bar icon or the widget's settings button to
+open the manager. Dev builds do not register autostart entries on any platform.
 
 ### Useful scripts
 
@@ -65,9 +77,9 @@ manager. Dev builds do not register Windows autostart entries.
 | `npm run dev` | Vite only (browser preview has no native APIs). |
 | `npm run tauri dev` | Full desktop app in development mode. |
 | `npm run build` | TypeScript check + production frontend build. |
-| `npm test` | Frontend unit and component tests (Vitest, 18 tests). |
+| `npm test` | Frontend unit and component tests (Vitest, 21 tests). |
 | `cd src-tauri && cargo test` | Backend tests against real in-memory SQLite (40 tests). |
-| `npm run tauri build` | Release build + NSIS and MSI installers. |
+| `npm run tauri build` | Release build + platform bundles (NSIS/MSI on Windows, `.app`/DMG on macOS). |
 
 ## Testing
 
@@ -76,9 +88,9 @@ npm test
 cd src-tauri && cargo test
 ```
 
-Frontend tests cover date utilities, `WidgetTaskRow` interactions, the task
-editor (create/edit/validation/recurrence, no reminder fields) and the Settings
-view (theme, autostart toggle, database path).
+Frontend tests cover date utilities, platform detection, `WidgetTaskRow`
+interactions, the task editor (create/edit/validation/recurrence, no reminder
+fields) and the Settings view (theme, autostart toggle, database path).
 
 Backend tests cover date/overdue rules, midnight rollover, the recurrence
 engine (daily/weekly/monthly-31/leap-year/custom/end date), series
@@ -86,15 +98,25 @@ materialization and idempotency, instance deletion exceptions, persistence,
 schema migration v1 → v2, export/import round-trip, legacy backup compatibility,
 validation and rollback.
 
-CI (`.github/workflows/ci.yml`) runs on `windows-latest`: `npm ci`, `npm test`,
-`npm run build`, `cargo test`, `npm run tauri build`, and uploads both
-installers as artifacts.
+CI (`.github/workflows/ci.yml`) runs on `windows-latest` and `macos-latest`:
+`npm ci`, `npm test`, `npm run build`, `cargo test`, `npm run tauri build`, and
+uploads the Windows installers and the macOS DMG as artifacts.
 
 ## Build and install
 
 ```bash
 npm run tauri build
 ```
+
+The bundle targets are selected per platform by Tauri's merged configuration:
+`src-tauri/tauri.conf.json` keeps the Windows targets and
+`src-tauri/tauri.macos.conf.json` adds `app` + `dmg`, the minimum macOS
+version and ad-hoc signing. The shared config enables `macOSPrivateApi` for
+the transparent widget window (a no-op on Windows, which is why the matching
+`macos-private-api` Cargo feature is enabled in `Cargo.toml` on all
+platforms).
+
+### Windows
 
 Outputs:
 
@@ -115,20 +137,55 @@ releases, configure an Authenticode certificate and Tauri's
 `bundle.windows.certificateThumbprint` / `signCommand` (or CI secrets) — no
 certificate is bundled with this repository.
 
-### Uninstall and user data
-
 Uninstalling removes the application binaries and shortcuts. **User data is
 preserved** at `%APPDATA%\com.daymark.app`; delete that folder manually if you
 also want to remove tasks, settings and backups.
 
+### macOS
+
+Outputs:
+
+```
+src-tauri/target/release/bundle/macos/Daymark.app
+src-tauri/target/release/bundle/dmg/Daymark_0.1.0_aarch64.dmg   (Apple Silicon)
+src-tauri/target/release/bundle/dmg/Daymark_0.1.0_x64.dmg       (Intel)
+```
+
+- Open the DMG and drag **Daymark** into **Applications**.
+- Building from a terminal without Finder automation permission can stall in
+  the DMG layout step because `bundle_dmg.sh` asks Finder to arrange the disk
+  image window. Run `CI=true npm run tauri build` to skip that cosmetic step
+  (GitHub Actions sets `CI=true` automatically); the DMG still contains
+  `Daymark.app` and the Applications link.
+- Builds are **ad-hoc signed** (`bundle.macOS.signingIdentity: "-"`) and not
+  notarized, so Gatekeeper blocks a downloaded copy on first launch. For a
+  local build, right-click the app → **Open** → **Open**, or clear the
+  quarantine flag:
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/Daymark.app
+  ```
+
+- To ship a signed and notarized release later, provide an Apple Developer ID
+  certificate, set `bundle.macOS.signingIdentity` (or Tauri signing env vars)
+  and configure notarization — no certificate is bundled with this repository.
+- The widget uses a transparent window via `macOSPrivateApi`; this is required
+  for the frameless rounded look and means the app cannot be submitted to the
+  Mac App Store.
+- Uninstall by moving `/Applications/Daymark.app` to the Trash. **User data is
+  preserved** at `~/Library/Application Support/com.daymark.app`; delete that
+  folder manually to remove tasks, settings and backups. If Launch at startup
+  was enabled, also remove the leftover Daymark launch agent in
+  `~/Library/LaunchAgents/`.
+
 ## Where data lives
 
-| Data | Path |
-| --- | --- |
-| SQLite database | `%APPDATA%\com.daymark.app\daymark.db` |
-| WAL sidecars | `daymark.db-wal`, `daymark.db-shm` (same folder) |
-| Automatic/manual backups | `%APPDATA%\com.daymark.app\backups\` |
-| Window state | `%APPDATA%\com.daymark.app\.window-state.json` |
+| Data | Windows 11 | macOS |
+| --- | --- | --- |
+| SQLite database | `%APPDATA%\com.daymark.app\daymark.db` | `~/Library/Application Support/com.daymark.app/daymark.db` |
+| WAL sidecars | `daymark.db-wal`, `daymark.db-shm` (same folder) | same folder |
+| Automatic/manual backups | `%APPDATA%\com.daymark.app\backups\` | `~/Library/Application Support/com.daymark.app/backups/` |
+| Window state | `%APPDATA%\com.daymark.app\.window-state.json` | `~/Library/Application Support/com.daymark.app/.window-state.json` |
 
 The widget's latest bounds are also saved live to the `settings` table, so the
 app restores the last position/size even after a crash; saved bounds that are
@@ -160,22 +217,30 @@ RFC 3339 strings. Details are in [docs/DATABASE.md](docs/DATABASE.md).
 ## Autostart
 
 Manager → Settings → **Launch at startup**. This calls the Tauri autostart
-plugin, which writes a per-user Windows startup entry
-(`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`). Turn the toggle off to
+plugin. On Windows it writes a per-user startup entry
+(`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`); on macOS it uses a
+per-user LaunchAgent under `~/Library/LaunchAgents/`. Turn the toggle off to
 remove it. The setting is stored in SQLite and survives restarts. Development
 builds never enable autostart automatically, and manual toggling in dev points
 the entry at the dev binary.
 
-## Tray
+## Tray / menu bar
 
 - **Show Widget** — show/focus the widget.
 - **Open Manager** — open the manager window.
 - **Add Task** — show the widget and focus quick add.
 - **Settings** — open Manager → Settings.
 - **Quit Daymark** — the only action that terminates the app.
-- Left-click the tray icon to toggle the widget.
+- Windows / Linux: left-click the tray icon to toggle the widget; right-click
+  opens the menu.
+- macOS: the icon lives in the menu bar as a monochrome template image that
+  follows the light/dark menu bar. Left-click opens the menu (macOS
+  convention). Daymark keeps a normal Dock icon; clicking it while no window is
+  visible brings the widget back. The native menu bar provides App, Edit
+  (Cmd+C/V/X/A/Z) and Window menus; Cmd+W hides the focused window and Cmd+Q
+  quits.
 
-Closing either window hides it to the tray.
+Closing either window hides it to the tray / menu bar.
 
 ## Project structure
 
@@ -184,16 +249,19 @@ src/                     React frontend
   components/            widget, tasks, categories, manager, common, ui
   pages/                 WidgetPage.tsx, ManagerPage.tsx
   hooks/  stores/  services/  types/  utils/  styles/  test/
+  lib/                   platform detection and shared utilities
 src-tauri/               Rust backend
   src/commands/          invoke handlers
   src/database/          schema, DAOs, export/import
   src/recurrence/        occurrence engine
   src/scheduler/         midnight/timezone rollover + recurrence materialization
-  src/tray/              tray icon/menu
+  src/tray/              tray / menu bar icon and menu
   capabilities/          Tauri permissions
+  tauri.conf.json        shared config (Windows bundle targets)
+  tauri.macos.conf.json  macOS bundle targets, min version, ad-hoc signing
 docs/                    architecture, database, manual checklist
-scripts/                 icon generation
-.github/workflows/       CI pipeline
+scripts/                 app icon and menu bar icon generation
+.github/workflows/       CI pipeline (Windows + macOS)
 ```
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -202,7 +270,7 @@ scripts/                 icon generation
 
 ## Test results
 
-Recorded on 2026-12-15:
+### Windows (recorded on 2026-12-15)
 
 - `cargo test` — **40 passed, 0 failed**.
 - `npm test` — **18 passed, 0 failed** across 4 files (date logic + component
@@ -223,9 +291,44 @@ Recorded on 2026-12-15:
   - widget bounds restore from the live database mirror, including stale-state
     and off-screen fallback handling.
 
-Remaining manual checks (interactive Windows session required): tray icon/menu
-visual interaction, login-time autostart after a real sign-out, multi-monitor
-DPI edge cases, and the MSI per-machine install flow. See
+### macOS (recorded on 2026-12-15, macOS 15.8, Apple Silicon)
+
+- `cargo test` — **40 passed, 0 failed**.
+- `npm test` — **21 passed, 0 failed** across 5 files (date logic, platform
+  detection + component tests for widget rows, task editor, settings).
+- `npm run build` — **passed**.
+- `npm run tauri build` — **passed**; `Daymark.app` (4.96 MiB, ad-hoc signed,
+  `codesign --verify` passes) and `Daymark_0.1.0_aarch64.dmg` (2.47 MiB)
+  produced; the DMG mounts with `Daymark.app` and the `Applications` link.
+- **Smoke test against the built `.app`**:
+  - first launch creates the SQLite database at
+    `~/Library/Application Support/com.daymark.app/daymark.db` and the
+    `Daymark` launch agent (default launch at startup on);
+  - the widget opens at the top-right of the primary display (360×560, above
+    the manager due to always-on-top);
+  - dragging the widget header moves it and persists bounds to SQLite; corner
+    resize works and persists; position/size are restored after a restart;
+  - typing in quick add and pressing Return creates a task; the tray
+    **Add Task** item focuses quick add so typing immediately adds a task;
+    Cmd+A/C in the webview input copies to the clipboard (native Edit menu);
+  - tray menu items Show Widget, Open Manager, Add Task, Settings and Quit
+    Daymark all work; Open Manager and Settings open the manager window
+    (Settings lands directly on the Settings page);
+  - Settings: theme System → Dark → System persists; Always on top toggles and
+    persists; Launch at startup toggles remove and re-create
+    `~/Library/LaunchAgents/Daymark.plist` and persist;
+  - hiding the widget keeps the process alive; re-activating the running app
+    (Dock reopen) shows it again; Cmd+W hides the manager; Cmd+Q and tray Quit
+    terminate the process;
+  - a second launch exits immediately and leaves one running process.
+- Not automatable here (the terminal lacks macOS Screen Recording permission,
+  so screenshots omit app windows): visual check of transparent rounded
+  corners, menu bar template icon in light/dark menu bars, and the native
+  title-bar theme appearance. These are in the manual checklist.
+
+Remaining manual checks (interactive session required): tray/menu bar visual
+interaction, login-time autostart after a real sign-out, multi-monitor DPI edge
+cases, MSI per-machine flow, and the macOS DMG install / Gatekeeper flow. See
 [docs/MANUAL_TEST_CHECKLIST.md](docs/MANUAL_TEST_CHECKLIST.md).
 
 ## Known limitations
@@ -238,10 +341,15 @@ DPI edge cases, and the MSI per-machine install flow. See
 - Uninstalling preserves user data by design; the NSIS uninstaller shows a
   message explaining where it lives.
 - If the SQLite file is corrupted, Daymark refuses to start rather than deleting
-  data automatically. The file stays in `%APPDATA%\com.daymark.app` for manual
+  data automatically. The file stays in `%APPDATA%\com.daymark.app` (Windows)
+  or `~/Library/Application Support/com.daymark.app` (macOS) for manual
   recovery; restore a backup or an exported JSON file to recover.
-- Installers are unsigned; code signing must be configured with your own
-  certificate.
+- Installers are unsigned (Windows) and ad-hoc signed/not notarized (macOS);
+  code signing must be configured with your own certificate.
+- macOS: the transparent widget window uses `macOSPrivateApi`, so the app is
+  not eligible for the Mac App Store. Moving `Daymark.app` after enabling Launch
+  at startup can leave a stale launch agent path; toggle the setting off/on or
+  remove the leftover plist in `~/Library/LaunchAgents/`.
 - No cloud sync, accounts, collaboration or AI features by design.
 
 ## License

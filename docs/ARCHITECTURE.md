@@ -7,13 +7,13 @@ and one Rust-side day-rollover scheduler.
 ## Process and window model
 
 ```
-Windows login / user launch
+OS login / user launch
         │
         ▼
-  daymark.exe (single instance)
+  Daymark (single instance)
    ├── widget window   frameless, transparent, always-on-top, 360×560 default
    ├── manager window  standard frame, 1020×700, hidden until opened
-   ├── tray icon       Show Widget / Open Manager / Add Task / Settings / Quit
+   ├── tray / menu bar icon  Show Widget / Open Manager / Add Task / Settings / Quit
    └── Rust scheduler  thread ticking every 15 seconds
 ```
 
@@ -123,11 +123,18 @@ version 2. Tasks still carry optional due dates and times.
 ## System integration
 
 * **Tray**: core Tauri tray icon with the menu Show Widget, Open Manager, Add
-  Task, Settings, Quit. Left click toggles the widget.
+  Task, Settings, Quit. On Windows and Linux, left click toggles the widget and
+  right click opens the menu. On macOS the icon lives in the menu bar, uses a
+  monochrome template image (`icons/tray-template.png`, automatically inverted
+  for light/dark menu bars) and follows the macOS convention: left click opens
+  the menu.
 * **Autostart**: `tauri-plugin-autostart`. The setting defaults to on; the
-  backend enables the Windows startup entry on the first production launch, and
-  the settings toggle calls the plugin directly. Development builds never
-  register themselves.
+  backend enables the startup entry on the first production launch, and the
+  settings toggle calls the plugin directly. On Windows this is the
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registry entry; on macOS
+  the plugin uses `MacosLauncher::LaunchAgent` and writes a per-user launch
+  agent under `~/Library/LaunchAgents/`. Development builds never register
+  themselves.
 * **Window state**: `tauri-plugin-window-state` restores manager size/position
   on graceful exit. For the widget, the frontend also saves bounds live to the
   `settings` table (debounced on move/resize). On launch the DB bounds win when
@@ -139,9 +146,23 @@ version 2. Tasks still carry optional due dates and times.
   spawning another process.
 * **Transparency**: the widget window is transparent; the UI paints a rounded
   surface directly to the window edge (no outer drop shadow). No click-through.
+  On macOS transparent windows require `app.macOSPrivateApi: true` and the
+  matching `macos-private-api` Cargo feature on the `tauri` dependency. Both
+  live in the shared `tauri.conf.json` / `Cargo.toml` (Tauri's build script
+  validates that the config flag and Cargo feature stay in sync on every
+  platform; the feature is a no-op on Windows). `src-tauri/tauri.macos.conf.json`
+  selects the `app`/`dmg` bundle targets, the minimum system version and
+  ad-hoc signing; the shared `tauri.conf.json` keeps the Windows targets
+  (`nsis`/`msi`). The macOS app runs with the standard (Regular) activation
+  policy, so it has a Dock icon and appears in Cmd+Tab.
+* **macOS application menu**: `setup_macos_menu` in `lib.rs` installs App, Edit
+  and Window menus. The Edit menu is required for Cmd+C/V/X/A/Z inside the
+  webview's text inputs. Cmd+W closes (hides) the focused window, Cmd+Q quits.
+* **Dock reopen**: `RunEvent::Reopen` shows the widget when no windows are
+  visible, or focuses the open manager/widget window.
 * **Themes**: the UI toggles a `.dark` class from CSS variables; the native
   manager title bar follows the selected theme via `Window::set_theme`
-  (`system` passes `null` so the title bar follows Windows).
+  (`system` passes `null` so the title bar follows the OS).
 
 ## Events
 
