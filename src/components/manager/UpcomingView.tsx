@@ -1,0 +1,106 @@
+import { useEffect, useMemo, useState } from "react";
+import { CalendarRange } from "lucide-react";
+
+import { EmptyState } from "@/components/common/EmptyState";
+import { TaskLine } from "@/components/manager/TaskLine";
+import { useAppStore } from "@/stores/appStore";
+import { addDaysISO, dayLabel, shortDate, todayISO, weekdayName } from "@/utils/dates";
+import { cn } from "@/lib/utils";
+import type { Task } from "@/types";
+
+interface TaskGroup {
+  date: string;
+  items: Task[];
+}
+
+function groupByDueDate(tasks: Task[]): TaskGroup[] {
+  const groups: TaskGroup[] = [];
+  const indexByDate = new Map<string, number>();
+
+  for (const task of tasks) {
+    const existing = indexByDate.get(task.dueDate);
+    if (existing === undefined) {
+      indexByDate.set(task.dueDate, groups.length);
+      groups.push({ date: task.dueDate, items: [task] });
+    } else {
+      groups[existing].items.push(task);
+    }
+  }
+
+  return groups;
+}
+
+export function UpcomingView() {
+  const tasks = useAppStore((state) => state.tasks);
+  const tasksLoading = useAppStore((state) => state.tasksLoading);
+  const loadTasks = useAppStore((state) => state.loadTasks);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const from = addDaysISO(todayISO(), 1);
+    const to = addDaysISO(todayISO(), 30);
+    void loadTasks({
+      fromDate: from,
+      toDate: to,
+      includeCompleted: true,
+      orderByDue: true,
+    }).then(() => setLoaded(true));
+  }, [loadTasks]);
+
+  const groups = useMemo(() => groupByDueDate(tasks), [tasks]);
+
+  if (!loaded) {
+    return (
+      <div className="card-surface flex items-center justify-center rounded-[16px] py-14">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
+      </div>
+    );
+  }
+
+  if (groups.length === 0) {
+    return (
+      <EmptyState
+        icon={<CalendarRange size={18} />}
+        title="Nothing coming up"
+        description="Tasks due in the next 30 days will appear here."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {groups.map((group) => (
+        <section key={group.date}>
+          <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+            <div className="flex items-baseline gap-2">
+              <h2 className="font-display text-[14px] font-semibold tracking-[-0.01em] text-fg">
+                {["Today", "Tomorrow", "Yesterday"].includes(
+                  dayLabel(group.date),
+                )
+                  ? dayLabel(group.date)
+                  : weekdayName(group.date)}
+              </h2>
+              <span className="text-[11.5px] text-subtle">
+                {shortDate(group.date)}
+              </span>
+            </div>
+            <span className="count-pill">
+              {group.items.length} {group.items.length === 1 ? "task" : "tasks"}
+            </span>
+          </div>
+
+          <div
+            className={cn(
+              "card-surface divide-y divide-line/60 overflow-hidden rounded-[16px] transition-opacity duration-150",
+              tasksLoading && "opacity-60",
+            )}
+          >
+            {group.items.map((task) => (
+              <TaskLine key={task.id} task={task} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

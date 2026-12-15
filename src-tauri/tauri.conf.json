@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Daymark",
+  "version": "0.1.0",
+  "identifier": "com.daymark.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "widget",
+        "title": "Daymark",
+        "url": "index.html",
+        "width": 360,
+        "height": 560,
+        "minWidth": 300,
+        "minHeight": 240,
+        "resizable": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": true,
+        "center": false,
+        "create": false
+      },
+      {
+        "label": "manager",
+        "title": "Daymark Manager",
+        "url": "index.html",
+        "width": 1020,
+        "height": 700,
+        "minWidth": 820,
+        "minHeight": 560,
+        "resizable": true,
+        "decorations": true,
+        "visible": false,
+        "center": true,
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "publisher": "Daymark",
+    "copyright": "Copyright © 2026 Daymark",
+    "category": "Productivity",
+    "shortDescription": "A local-first desktop todo widget for Windows 11",
+    "longDescription": "Daymark is a lightweight desktop todo widget and task manager. It shows today's plans, surfaces overdue work, reminds you about upcoming tasks, supports repeating tasks and categories, and keeps all data locally in SQLite.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "startMenuFolder": "Daymark",
+        "installerHooks": "installer-hooks.nsh"
+      }
+    }
+  }
+}
