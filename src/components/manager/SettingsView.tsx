@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/Input";
 import { Toggle } from "@/components/ui/Toggle";
 import { api } from "@/services/api";
 import { categoryDisplayName } from "@/lib/categories";
+import { isMacOS } from "@/lib/platform";
 import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
 import { cn, errorMessage } from "@/lib/utils";
@@ -46,6 +47,7 @@ const STARTUP_OPTIONS: {
   value: StartupBehavior;
   labelKey:
     | "settingsView.startup.silent"
+    | "settingsView.startup.silentTray"
     | "settingsView.startup.widget"
     | "settingsView.startup.manager";
 }[] = [
@@ -304,7 +306,11 @@ export function SettingsView() {
           >
             {STARTUP_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {t(option.labelKey)}
+                {t(
+                  option.value === "silent" && !isMacOS()
+                    ? "settingsView.startup.silentTray"
+                    : option.labelKey,
+                )}
               </option>
             ))}
           </Select>

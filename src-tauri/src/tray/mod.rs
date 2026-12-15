@@ -1,4 +1,6 @@
+#[cfg(target_os = "macos")]
 use std::sync::Mutex;
+#[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 
 use tauri::{

@@ -65,13 +65,14 @@ pub fn run() {
                 setup_macos_menu(app.handle(), &language)?;
             }
             tray::setup(app.handle(), &language)?;
-            create_windows(app.handle())?;
+            let startup_behavior = startup_behavior(app.handle());
+            create_windows(app.handle(), &startup_behavior)?;
             apply_window_language(app.handle(), &language);
             #[cfg(target_os = "macos")]
             create_panel_window(app.handle())?;
             position_widget_on_launch(app.handle());
             apply_startup_preferences(app.handle());
-            apply_startup_window(app.handle());
+            apply_startup_window(app.handle(), &startup_behavior);
             scheduler::spawn(app.handle().clone());
             Ok(())
         })
@@ -230,7 +231,9 @@ pub(crate) fn refresh_native_language(app: &tauri::AppHandle, language: &str) {
 }
 
 /// Creates the widget and manager windows after `AppState` is managed.
-fn create_windows(app: &tauri::AppHandle) -> tauri::Result<()> {
+fn create_windows(app: &tauri::AppHandle, startup_behavior: &str) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    let _ = startup_behavior;
     for label in ["widget", "manager"] {
         if app.get_webview_window(label).is_some() {
             continue;
@@ -243,22 +246,35 @@ fn create_windows(app: &tauri::AppHandle) -> tauri::Result<()> {
             .find(|window| window.label == label)
         {
             let builder = WebviewWindowBuilder::from_config(app, config)?;
-            // macOS starts silently in the menu bar; the widget is created
-            // hidden and shown on demand. Windows and Linux keep showing it at
-            // launch.
+            // The widget is created hidden whenever the selected startup
+            // behavior should not show it (silent or manager), so it never
+            // flashes on screen before `apply_startup_window` runs. macOS
+            // always creates the widget hidden and shows it on demand.
             #[cfg(target_os = "macos")]
             let builder = if label == "widget" {
                 builder.visible(false).focused(false)
             } else {
                 builder
             };
-            let window = builder.build()?;
+            #[cfg(not(target_os = "macos"))]
+            let builder = if label == "widget" && startup_behavior != "widget" {
+                builder.visible(false)
+            } else {
+                builder
+            };
             #[cfg(target_os = "macos")]
-            if label == "widget" {
-                // The frameless widget is dragged via its header; disabling
-                // maximize stops macOS from zooming it on a title-bar double
-                // click while keeping edge/corner resizing intact.
-                let _ = window.set_maximizable(false);
+            {
+                let window = builder.build()?;
+                if label == "widget" {
+                    // The frameless widget is dragged via its header; disabling
+                    // maximize stops macOS from zooming it on a title-bar double
+                    // click while keeping edge/corner resizing intact.
+                    let _ = window.set_maximizable(false);
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = builder.build()?;
             }
         }
     }
@@ -427,32 +443,30 @@ fn apply_startup_preferences(app: &tauri::AppHandle) {
     };
 }
 
-/// Opens the window chosen in Settings → Startup behavior. macOS defaults to a
-/// silent menu bar start; Windows/Linux default to the widget. The setting is
-/// read before any window is shown, so "manager" opens the manager directly on
-/// its default Today page.
-fn apply_startup_window(app: &tauri::AppHandle) {
-    let startup_behavior = {
-        let state = app.state::<AppState>();
-        let Ok(conn) = state.db.lock() else {
-            return;
-        };
-        database::settings::get(&conn)
-            .map(|settings| settings.startup_behavior)
-            .unwrap_or_else(|_| database::models::default_startup_behavior())
+fn startup_behavior(app: &tauri::AppHandle) -> String {
+    let state = app.state::<AppState>();
+    let Ok(conn) = state.db.lock() else {
+        return database::models::default_startup_behavior();
     };
-    match startup_behavior.as_str() {
+    database::settings::get(&conn)
+        .map(|settings| settings.startup_behavior)
+        .unwrap_or_else(|_| database::models::default_startup_behavior())
+}
+
+/// Opens the window chosen in Settings → Startup behavior. macOS defaults to a
+/// silent menu bar start; Windows/Linux default to the widget. Windows are
+/// already created with the right visibility, so "manager" opens directly on
+/// its default Today page without flashing the widget.
+fn apply_startup_window(app: &tauri::AppHandle, startup_behavior: &str) {
+    match startup_behavior {
         "widget" => tray::show_widget(app),
         "manager" => {
-            // Windows/Linux create the widget visible from config; hide it so
-            // only the chosen window opens.
             #[cfg(not(target_os = "macos"))]
             tray::hide_widget(app);
             tray::show_manager(app, None);
         }
         _ => {
-            // macOS already starts hidden in Accessory policy; on Windows/Linux
-            // hide the widget that was shown from config.
+            // Silent start: no window is shown; only the tray/menu bar icon.
             #[cfg(not(target_os = "macos"))]
             tray::hide_widget(app);
         }

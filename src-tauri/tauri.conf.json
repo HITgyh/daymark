@@ -56,7 +56,7 @@
     "copyright": "Copyright © 2026 Daymark",
     "category": "Productivity",
     "shortDescription": "A local-first desktop todo widget",
-    "longDescription": "Daymark is a lightweight desktop todo widget and task manager. It shows today's plans, surfaces overdue work, reminds you about upcoming tasks, supports repeating tasks and categories, and keeps all data locally in SQLite.",
+    "longDescription": "Daymark is a lightweight desktop todo widget and task manager. It shows today's plans, surfaces overdue work, supports repeating tasks and categories, and keeps all data locally in SQLite.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
