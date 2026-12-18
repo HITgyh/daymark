@@ -232,35 +232,16 @@ pub(super) fn delete_at(conn: &Connection, id: &str, today: NaiveDate) -> AppRes
 }
 
 pub fn widget_data(conn: &Connection, today: NaiveDate) -> AppResult<WidgetData> {
-    widget_for_window(conn, today, false)
-}
-
-pub fn widget_for_window(
-    conn: &Connection,
-    today: NaiveDate,
-    panel: bool,
-) -> AppResult<WidgetData> {
     let today_str = dates::format_date(today);
-    let tomorrow = dates::add_days(today, 1);
-    let day_after = dates::add_days(today, 2);
 
     let today_tasks = query_for_date(conn, &today_str)?;
     let overdue_tasks = query_overdue(conn, &today_str)?;
     let has_today_plans = !today_tasks.is_empty();
 
     let mut upcoming_groups = Vec::new();
-    if !has_today_plans
-        || (!panel
-            && today_tasks
-                .iter()
-                .all(|t| t.status == TaskStatus::Completed))
-    {
+    if today_tasks.iter().all(|t| t.status == TaskStatus::Completed) {
         let mut grouped: BTreeMap<String, Vec<Task>> = BTreeMap::new();
-        for task in if panel {
-            query_for_dates(conn, &tomorrow, &day_after)?
-        } else {
-            next_tasks(conn, &today_str)?
-        } {
+        for task in next_tasks(conn, &today_str)? {
             if let Some(date) = task.due_date.clone() {
                 grouped.entry(date).or_default().push(task);
             }
@@ -321,23 +302,6 @@ fn next_tasks(conn: &Connection, today: &str) -> AppResult<Vec<Task>> {
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([today], map_task)?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-}
-
-fn query_for_dates(conn: &Connection, from: &NaiveDate, to: &NaiveDate) -> AppResult<Vec<Task>> {
-    let sql = format!(
-        "{TASK_SELECT}
-         WHERE t.due_date IN (?1, ?2)
-         ORDER BY t.due_date ASC,
-           CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END ASC,
-           CASE WHEN t.due_time IS NULL THEN 1 ELSE 0 END ASC,
-           t.due_time ASC, t.created_at ASC"
-    );
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(
-        params![dates::format_date(*from), dates::format_date(*to)],
-        |row| map_task(row),
-    )?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
@@ -456,6 +420,8 @@ mod tests {
         let conn = open_in_memory().unwrap();
         let today = dates::today_local();
         let task = add(&conn, "today", &date(0));
+        let second = add(&conn, "second", &date(0));
+        add(&conn, "late", &date(-1));
         let done = add(&conn, "done", &date(1));
         set_completed(&conn, &done.id, true).unwrap();
         for n in [5, 5, 10, 40, 90, 365, 520] {
@@ -463,7 +429,10 @@ mod tests {
         }
         assert!(!widget_data(&conn, today).unwrap().show_upcoming);
         set_completed(&conn, &task.id, true).unwrap();
+        assert!(!widget_data(&conn, today).unwrap().show_upcoming);
+        set_completed(&conn, &second.id, true).unwrap();
         let data = widget_data(&conn, today).unwrap();
+        assert_eq!(data.overdue_tasks.len(), 1);
         assert!(data.show_upcoming);
         assert_eq!(
             data.upcoming_groups
@@ -474,7 +443,9 @@ mod tests {
         );
         assert_eq!(data.upcoming_groups[0].date, date(5));
         assert_eq!(data.upcoming_groups.last().unwrap().date, date(365));
-        assert!(!widget_for_window(&conn, today, true).unwrap().show_upcoming);
+        set_completed(&conn, &data.upcoming_groups[0].tasks[0].id, true).unwrap();
+        let refreshed = widget_data(&conn, today).unwrap();
+        assert_eq!(refreshed.upcoming_groups.last().unwrap().date, date(520));
     }
 
     #[test]

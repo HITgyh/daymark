@@ -17,6 +17,8 @@ import {
 
 import { CategoryDot } from "@/components/common/CategoryDot";
 import { Button } from "@/components/ui/Button";
+import { useWidgetView } from "@/hooks/useWidgetView";
+import { listId } from "@/lib/taskViews";
 import { api } from "@/services/api";
 import { categoryDisplayName } from "@/lib/categories";
 import { useI18n } from "@/lib/useI18n";
@@ -39,18 +41,20 @@ function PanelRow({
   task,
   category,
   overdue,
+  showDate,
   language,
 }: {
   task: Task;
   category: CategoryView | undefined;
   overdue?: boolean;
+  showDate?: boolean;
   language: Language;
 }) {
   const { t } = useI18n();
   const completed = task.status === "completed";
   const today = useAppStore(state => state.widget?.today);
   const daysLate = overdue && task.dueDate ? overdueDays(task.dueDate, today) : 0;
-  const hasMeta = Boolean(category || task.dueTime || overdue);
+  const hasMeta = Boolean(category || task.dueTime || overdue || showDate);
 
   return (
     <div className="flex items-start gap-2.5 rounded-[10px] px-2 py-1.5">
@@ -89,6 +93,9 @@ function PanelRow({
                 </span>
               </span>
             ) : null}
+            {showDate && !overdue && (
+              <span>{task.dueDate ?? t("date.noDate")}</span>
+            )}
             {task.dueTime ? (
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <Clock size={10} strokeWidth={2.2} />
@@ -124,9 +131,9 @@ function PanelSection({
   return (
     <section className="pt-2 first:pt-0.5">
       <div className="flex items-center justify-between gap-2 px-2 pb-0.5">
-        <span className="eyebrow">{title}</span>
+        <span className="eyebrow min-w-0 truncate">{title}</span>
         {detail ? (
-          <span className="text-[10px] text-subtle">{detail}</span>
+          <span className="shrink-0 text-[10px] text-subtle">{detail}</span>
         ) : null}
       </div>
       <div>{children}</div>
@@ -141,6 +148,14 @@ export default function PanelPage() {
   const widget = useAppStore((state) => state.widget);
   const categories = useAppStore((state) => state.categories);
   const { language, t } = useI18n();
+
+  const today = widget?.today ?? todayISO();
+  const { view, tasks, loading } = useWidgetView(categories, today);
+  const list = categories.find(category => category.id === listId(view));
+  const viewTitle = list ? categoryDisplayName(list, language)
+    : view === "upcoming" ? t("manager.upcoming")
+    : view === "unscheduled" ? t("views.unscheduled")
+    : t("manager.all");
 
   const headerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -184,9 +199,8 @@ export default function PanelPage() {
       if (ref.current) observer.observe(ref.current);
     }
     return () => observer.disconnect();
-  }, [ready, widget, categories, bootError, language]);
+  }, [ready, widget, categories, bootError, language, view, tasks, loading]);
 
-  const today = widget?.today ?? todayISO();
   const categoriesById = new Map(
     categories.map((category) => [category.id, category]),
   );
@@ -195,7 +209,11 @@ export default function PanelPage() {
   const upcomingGroups = (widget?.upcomingGroups ?? []).filter(
     (group) => group.tasks.length > 0,
   );
-  const hasTodayPlans = widget?.hasTodayPlans ?? false;
+  const completed = todayTasks.filter(task => task.status === "completed");
+  const pending = todayTasks.filter(task => task.status === "pending");
+  const renderRow = (task: Task) => (
+    <PanelRow key={task.id} task={task} category={categoriesById.get(task.categoryId)} language={language} />
+  );
   const taskCountLabel = (count: number) =>
     t(count === 1 ? "widget.taskCount.one" : "widget.taskCount.other", {
       count,
@@ -236,7 +254,7 @@ export default function PanelPage() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2">
-          <div ref={contentRef} className="pb-1.5">
+          <div key={view} ref={contentRef} className="pb-1.5">
             {bootError ? (
               <div className="px-2 py-3 text-[12px] leading-relaxed text-muted">
                 <p className="font-medium text-fg">{t("panel.loadError")}</p>
@@ -249,10 +267,25 @@ export default function PanelPage() {
                   {t("common.tryAgain")}
                 </button>
               </div>
-            ) : !ready || !widget ? (
+            ) : !ready || !widget || (view !== "today" && loading) ? (
               <div className="flex h-20 items-center justify-center">
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-line border-t-accent" />
               </div>
+            ) : view !== "today" ? (
+              <PanelSection title={viewTitle} detail={taskCountLabel(tasks.length)}>
+                {tasks.length ? tasks.map(task => (
+                  <PanelRow
+                    key={task.id}
+                    task={task}
+                    category={categoriesById.get(task.categoryId)}
+                    language={language}
+                    overdue={!!task.dueDate && task.dueDate < today}
+                    showDate
+                  />
+                )) : (
+                  <p className="px-2 py-2 text-xs text-muted">{t("views.empty")}</p>
+                )}
+              </PanelSection>
             ) : (
               <>
                 <PanelSection
@@ -266,16 +299,16 @@ export default function PanelPage() {
                       : undefined
                   }
                 >
-                  {hasTodayPlans ? (
-                    todayTasks.map((task) => (
-                      <PanelRow
-                        key={task.id}
-                        task={task}
-                        category={categoriesById.get(task.categoryId)}
-                        language={language}
-                      />
-                    ))
-                  ) : (
+                  {pending.map(renderRow)}
+                  {completed.length > 0 && (
+                    <details>
+                      <summary className="cursor-pointer px-2 py-1 text-xs text-muted">
+                        {t("allTasks.completed")} · {completed.length}
+                      </summary>
+                      {completed.map(renderRow)}
+                    </details>
+                  )}
+                  {!todayTasks.length && (
                     <p className="px-2 py-2 text-[12px] leading-relaxed text-muted">
                       {t("widget.nothingToday")}
                     </p>
@@ -302,27 +335,16 @@ export default function PanelPage() {
                 {upcomingGroups.map((group) => (
                   <PanelSection
                     key={group.date}
-                    title={dayLabel(
-                      group.date,
-                      widget.today,
-                      language,
-                    ).toUpperCase()}
-                    detail={`${shortDate(group.date, language)} · ${taskCountLabel(group.tasks.length)}`}
+                    title={group.date.slice(0, 4) === today.slice(0, 4)
+                      ? dayLabel(group.date, today, language).toUpperCase()
+                      : group.date}
+                    detail={taskCountLabel(group.tasks.length)}
                   >
-                    {group.tasks.map((task) => (
-                      <PanelRow
-                        key={task.id}
-                        task={task}
-                        category={categoriesById.get(task.categoryId)}
-                        language={language}
-                      />
-                    ))}
+                    {group.tasks.map(renderRow)}
                   </PanelSection>
                 ))}
 
-                {!hasTodayPlans &&
-                upcomingGroups.length === 0 &&
-                overdueTasks.length === 0 ? (
+                {!pending.length && !upcomingGroups.length ? (
                   <p className="px-2 pb-1 pt-2 text-center text-[10.5px] tracking-[0.01em] text-subtle">
                     {t("widget.nothingUpcoming")}
                   </p>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { SearchX } from "lucide-react";
 
 import { EmptyState } from "@/components/common/EmptyState";
@@ -12,7 +12,7 @@ import { useWidgetBounds } from "@/hooks/useWidgetBounds";
 import { categoryDisplayName } from "@/lib/categories";
 import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
-import { listId, taskDefaults } from "@/lib/taskViews";
+import { useWidgetView } from "@/hooks/useWidgetView";
 import { dayLabel, todayISO } from "@/utils/dates";
 import type { Task, TaskView } from "@/types";
 
@@ -26,32 +26,11 @@ export default function WidgetPage() {
   const [search, setSearch] = useState("");
 
   const today = widget?.today ?? todayISO();
-  const tasks = useAppStore(state => state.tasks);
-  const loadTasks = useAppStore(state => state.loadTasks);
-  const loading = useAppStore(state => state.tasksLoading);
-  const [selected, setSelected] = useState(() => localStorage.getItem("daymark.view") ?? "today");
-  const view: TaskView = selected === "upcoming" || selected === "unscheduled" || selected === "all"
-    ? selected : categories.some(c => c.id === listId(selected)) ? selected as TaskView : "today";
-  const [loaded, setLoaded] = useState<TaskView>("today");
-
-  function switchView(next: string) {
+  const { view, selectView, tasks, loading } = useWidgetView(categories, today);
+  function switchView(next: TaskView) {
     setSearch("");
-    setSelected(next);
-    localStorage.setItem("daymark.view", next);
+    selectView(next);
   }
-
-  useEffect(() => {
-    if (view === "today") return;
-    let active = true;
-    void loadTasks({
-      categoryId: listId(view),
-      unscheduled: view === "unscheduled",
-      fromDate: view === "upcoming" ? taskDefaults(view, today).dueDate : undefined,
-      includeCompleted: false,
-      orderByDue: true,
-    }).then(() => { if (active) setLoaded(view); });
-    return () => { active = false; };
-  }, [view, today, loadTasks]);
 
   const term = search.trim().toLowerCase();
 
@@ -126,7 +105,7 @@ export default function WidgetPage() {
 
         <main key={view} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2 pt-1">
           {view !== "today" ? (
-            loaded !== view || loading ? <div className="mx-auto my-4 h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /> :
+            loading ? <div className="mx-auto my-4 h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /> :
             filtered.length ? filtered.map(task => (
               <WidgetTaskRow key={task.id} task={task} showDate
                 overdue={!!task.dueDate && task.dueDate < today} />

@@ -83,7 +83,6 @@ pub fn delete_category(
 
 #[tauri::command]
 pub fn get_widget_data(
-    window: tauri::WebviewWindow,
     state: State<'_, AppState>,
     today: Option<String>,
 ) -> AppResult<WidgetData> {
@@ -91,13 +90,7 @@ pub fn get_widget_data(
         .as_deref()
         .and_then(dates::parse_date)
         .unwrap_or_else(dates::today_local);
-    with_db(&state, |conn| {
-        if window.label() == "panel" {
-            tasks::widget_for_window(conn, day, true)
-        } else {
-            tasks::widget_data(conn, day)
-        }
-    })
+    with_db(&state, |conn| tasks::widget_data(conn, day))
 }
 
 #[tauri::command]

@@ -21,6 +21,7 @@ vi.mock("@/services/api", () => ({
     setAlwaysOnTop: vi.fn(),
     getWidgetData: vi.fn(),
     listCategories: vi.fn(),
+    listTasks: vi.fn(),
     listRecurrenceSeries: vi.fn(),
     getSettings: vi.fn(),
   },
@@ -30,6 +31,8 @@ const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  mocked.listTasks.mockResolvedValue([]);
   resetStore();
   mocked.resizePanel.mockResolvedValue(undefined);
   mocked.showWidget.mockResolvedValue(undefined);
@@ -102,6 +105,38 @@ describe("PanelPage", () => {
     expect(screen.getByText(/2d overdue/)).toBeInTheDocument();
     expect(screen.getByText("TOMORROW")).toBeInTheDocument();
     expect(screen.getByText("Tomorrow task")).toBeInTheDocument();
+  });
+
+  it("previews distant dates after today is complete and hides finished rows", () => {
+    const future = makeTask({ id: "later", title: "Next year", dueDate: "2027-03-10" });
+    useAppStore.setState({ widget: makeWidget({
+      todayTasks: [makeTask({ status: "completed" })],
+      upcomingGroups: [{ date: future.dueDate!, tasks: [future], count: 1 }],
+      showUpcoming: true,
+    }) });
+    render(<PanelPage />);
+    expect(screen.getByText("Write the report").closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("2027-03-10")).toBeVisible();
+    expect(screen.getByText("Next year")).toBeVisible();
+    expect(screen.queryByText("No upcoming tasks.")).toBeNull();
+  });
+
+  it("follows the widget list and rechecks an empty view on focus", async () => {
+    mocked.listTasks.mockResolvedValueOnce([makeTask({ dueDate: null, categoryId: "cat-work" })]);
+    render(<PanelPage />);
+    localStorage.setItem("daymark.view", "list:cat-work");
+    fireEvent(window, new StorageEvent("storage", { key: "daymark.view" }));
+    expect(await screen.findByText("Write the report")).toBeVisible();
+    expect(mocked.listTasks).toHaveBeenCalledWith(expect.objectContaining({
+      categoryId: "cat-work", includeCompleted: false,
+    }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    localStorage.setItem("daymark.view", "unscheduled");
+    fireEvent.focus(window);
+    expect(await screen.findByText("No pending tasks")).toBeVisible();
+    expect(screen.queryByText("Write the report")).toBeNull();
+    expect(mocked.listTasks).toHaveBeenLastCalledWith(expect.objectContaining({ unscheduled: true }));
   });
 
   it("provides Open Widget, Open Today, Settings and Quit actions", () => {

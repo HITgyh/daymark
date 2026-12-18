@@ -24,7 +24,7 @@ const en = {
   "widget.nothingToday": "Nothing planned for today.",
   "widget.enjoyFreeTime": "Enjoy your free time.",
   "widget.nothingUpcoming":
-    "Nothing planned for tomorrow or the day after.",
+    "No upcoming tasks.",
   "widget.noMatchingTasks": "No matching tasks",
   "widget.nothingMatches": "Nothing matches “{term}”.",
 
@@ -309,7 +309,7 @@ const zh: Record<MessageKey, string> = {
   "widget.taskCount.other": "{count} 项任务",
   "widget.nothingToday": "今天没有安排。",
   "widget.enjoyFreeTime": "好好享受空闲时光。",
-  "widget.nothingUpcoming": "明天和后天也没有安排。",
+  "widget.nothingUpcoming": "暂无未来待办。",
   "widget.noMatchingTasks": "没有匹配的任务",
   "widget.nothingMatches": "没有与“{term}”匹配的内容。",
 
