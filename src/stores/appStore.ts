@@ -35,6 +35,7 @@ export interface ToastMessage {
 }
 
 interface EditorState {
+  defaults?: { dueDate: string | null; categoryId?: string };
   open: boolean;
   task: Task | null;
   presetTitle: string;
@@ -81,7 +82,7 @@ interface AppStore {
   setLaunchAtStartup: (enabled: boolean) => Promise<void>;
   setManagerSection: (section: ManagerSection) => void;
 
-  openEditor: (task?: Task | null, presetTitle?: string) => void;
+  openEditor: (task?: Task | null, presetTitle?: string, defaults?: EditorState["defaults"]) => void;
   closeEditor: () => void;
   requestQuickAdd: () => void;
 
@@ -293,7 +294,7 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     const seq = ++managerRequestSeq;
     try {
       const tasks = await api.listTasks(query);
-      if (seq === managerRequestSeq) set({ tasks });
+      if (seq === managerRequestSeq) set({ tasks, tasksLoading: false });
     } catch (error) {
       console.error("daymark: refresh manager failed", error);
     }
@@ -482,8 +483,8 @@ export const useAppStore = create<AppStore>()((set, get) => ({
 
   setManagerSection: (section) => set({ managerSection: section }),
 
-  openEditor: (task = null, presetTitle = "") =>
-    set({ editor: { open: true, task, presetTitle } }),
+  openEditor: (task = null, presetTitle = "", defaults) =>
+    set({ editor: { open: true, task, presetTitle, defaults } }),
 
   closeEditor: () =>
     set({ editor: { open: false, task: null, presetTitle: "" } }),

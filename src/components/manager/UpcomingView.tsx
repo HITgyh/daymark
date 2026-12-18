@@ -19,6 +19,7 @@ function groupByDueDate(tasks: Task[]): TaskGroup[] {
   const indexByDate = new Map<string, number>();
 
   for (const task of tasks) {
+    if (!task.dueDate) continue;
     const existing = indexByDate.get(task.dueDate);
     if (existing === undefined) {
       indexByDate.set(task.dueDate, groups.length);
@@ -32,6 +33,8 @@ function groupByDueDate(tasks: Task[]): TaskGroup[] {
 }
 
 export function UpcomingView() {
+  const today = useAppStore((state) => state.widget?.today) ?? todayISO();
+  const openEditor = useAppStore((state) => state.openEditor);
   const tasks = useAppStore((state) => state.tasks);
   const tasksLoading = useAppStore((state) => state.tasksLoading);
   const loadTasks = useAppStore((state) => state.loadTasks);
@@ -39,15 +42,13 @@ export function UpcomingView() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const from = addDaysISO(todayISO(), 1);
-    const to = addDaysISO(todayISO(), 30);
+    const from = addDaysISO(today, 1);
     void loadTasks({
       fromDate: from,
-      toDate: to,
-      includeCompleted: true,
+      includeCompleted: false,
       orderByDue: true,
     }).then(() => setLoaded(true));
-  }, [loadTasks]);
+  }, [loadTasks, today]);
 
   const groups = useMemo(() => groupByDueDate(tasks), [tasks]);
 
@@ -93,9 +94,13 @@ export function UpcomingView() {
                 {heading}
               </h2>
               <span className="text-[11.5px] text-subtle">
-                {shortDate(group.date, language)}
+                {group.date.slice(0, 4) === today.slice(0, 4) ? shortDate(group.date, language) : group.date}
               </span>
             </div>
+            <button type="button" className="ml-auto text-xs text-accent hover:underline"
+              onClick={() => openEditor(null, "", { dueDate: group.date })}>
+              + {t("manager.newTask")}
+            </button>
             <span className="count-pill">
               {countLabel}
             </span>

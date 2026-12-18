@@ -43,7 +43,7 @@ function findDefaultTarget(targets: CategoryView[]): CategoryView | undefined {
   );
 }
 
-export function CategoriesView() {
+export function CategoriesView({ startCreating, onCreatedOrClosed }: { startCreating: boolean; onCreatedOrClosed: () => void }) {
   const categories = useAppStore((state) => state.categories);
   const createCategory = useAppStore((state) => state.createCategory);
   const updateCategory = useAppStore((state) => state.updateCategory);
@@ -51,13 +51,18 @@ export function CategoriesView() {
   const showToast = useAppStore((state) => state.showToast);
   const { language, t } = useI18n();
 
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(startCreating);
   const [editing, setEditing] = useState<CategoryView | null>(null);
   const [name, setName] = useState("");
   const [color, setColor] = useState(PALETTE[0]);
   const [deleting, setDeleting] = useState<CategoryView | null>(null);
   const [moveTo, setMoveTo] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const closeForm = () => {
+    setFormOpen(false);
+    if (startCreating) onCreatedOrClosed();
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -85,7 +90,7 @@ export function CategoriesView() {
       ? await updateCategory(editing.id, trimmed, color)
       : await createCategory(trimmed, color);
     setSaving(false);
-    if (saved) setFormOpen(false);
+    if (saved) closeForm();
   };
 
   const openDelete = (category: CategoryView) => {
@@ -182,7 +187,7 @@ export function CategoriesView() {
                 >
                   <Pencil size={14} />
                 </Button>
-                {category.isDefault ? null : (
+                {category.id === "cat-inbox" ? null : (
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -202,7 +207,7 @@ export function CategoriesView() {
 
       <Dialog
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => closeForm()}
         title={
           editing
             ? t("categoriesView.editTitle")
@@ -217,7 +222,7 @@ export function CategoriesView() {
           <>
             <Button
               variant="ghost"
-              onClick={() => setFormOpen(false)}
+              onClick={() => closeForm()}
               disabled={saving}
             >
               {t("common.cancel")}

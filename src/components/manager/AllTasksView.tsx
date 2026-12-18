@@ -12,7 +12,7 @@ import type { TaskStatus } from "@/types";
 
 type StatusFilter = "" | TaskStatus;
 
-export function AllTasksView() {
+export function AllTasksView({ list, unscheduled, completed }: { list?: string; unscheduled?: boolean; completed?: boolean }) {
   const tasks = useAppStore((state) => state.tasks);
   const tasksLoading = useAppStore((state) => state.tasksLoading);
   const categories = useAppStore((state) => state.categories);
@@ -22,7 +22,7 @@ export function AllTasksView() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("");
+  const [status, setStatus] = useState<StatusFilter>(completed ? "completed" : list || unscheduled ? "pending" : "");
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
@@ -37,12 +37,13 @@ export function AllTasksView() {
   useEffect(() => {
     void loadTasks({
       search: debouncedSearch.trim() || null,
-      categoryId: categoryId || null,
+      categoryId: list ?? (categoryId || null),
+      unscheduled,
       status: status || null,
       includeCompleted: true,
       orderByDue: true,
     }).then(() => setInitialized(true));
-  }, [debouncedSearch, categoryId, status, loadTasks]);
+  }, [debouncedSearch, categoryId, status, loadTasks, list, unscheduled]);
 
   const visibleTasks = useMemo(
     () =>
@@ -68,7 +69,7 @@ export function AllTasksView() {
             className="border-transparent bg-surface-muted/70 pl-8 shadow-none hover:border-line focus:border-accent/60 focus:bg-surface"
           />
         </div>
-        <Select
+        {!list && <Select
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
           aria-label={t("allTasks.filterCategory")}
@@ -80,8 +81,8 @@ export function AllTasksView() {
               {categoryDisplayName(category, language)}
             </option>
           ))}
-        </Select>
-        <Select
+        </Select>}
+        {!completed && <Select
           value={status}
           onChange={(event) => setStatus(event.target.value as StatusFilter)}
           aria-label={t("allTasks.filterStatus")}
@@ -90,7 +91,7 @@ export function AllTasksView() {
           <option value="">{t("allTasks.allStatuses")}</option>
           <option value="pending">{t("allTasks.pending")}</option>
           <option value="completed">{t("allTasks.completed")}</option>
-        </Select>
+        </Select>}
       </div>
 
       {!initialized ? (

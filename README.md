@@ -2,7 +2,7 @@
 
 Daymark is a lightweight, local-first desktop todo widget for Windows 11 and
 macOS. The widget stays on your desktop, shows today's plans, exposes overdue
-work, and switches to the next two days only when today has no plans at all. It
+work, and previews six upcoming tasks when today's work is clear. It
 supports repeating tasks, categories, search, backup/restore, a full manager
 window, system tray / menu bar integration and launch at startup.
 
@@ -22,19 +22,19 @@ cloud, no telemetry.
 - **English / 简体中文** — switch the interface language in Settings; dates and
   preset category names are localized too.
 - **Today / Overdue / Upcoming** — today's tasks (including completed ones),
-  independently detected overdue tasks sorted by original due date, and the next
-  two days shown only when today has no tasks. Updates automatically across
+  independently detected overdue tasks sorted by original due date, and up to six future
+  pending tasks without a date cutoff when nothing is pending today. Updates automatically across
   midnight and timezone changes while both windows are hidden.
-- **Tasks** — title, notes, due date/time, optional start date, category,
+- **Tasks** — title, notes, optional due date/time, optional start date, category,
   priority (low/medium/high), edit and delete.
 - **Categories** — five presets (Inbox, Study, Work, Personal, Health) plus
-  custom categories; deleting a category requires moving its tasks first.
+  custom lists. Inbox is permanent. Deleting another list moves its tasks.
 - **Repeating tasks** — daily, weekly (multiple weekdays), monthly (31st clamps
   to month end), yearly (leap days handled), custom intervals; series +
   individual instances with independent completion state; 30-day rolling
-  materialization; per-instance deletion or whole-series deletion.
-- **Manager window** — Today, Upcoming, All Tasks (search/filter), Categories,
-  Settings.
+  materialization with extra instances for sparse schedules; per-instance deletion or whole-series deletion.
+- **Manager window** — Inbox, Today, Upcoming, Unscheduled, All Tasks (search/filter),
+  Completed, individual lists, list management and Settings.
 - **Data safety** — JSON export/import with validation and pre-import backup,
   manual SQLite backups, transactional writes, versioned schema migrations.
 - **System integration** — tray menu (menu bar on macOS), single instance,
@@ -227,21 +227,24 @@ RFC 3339 strings. Details are in [docs/DATABASE.md](docs/DATABASE.md).
 ## How to use Daymark
 
 1. **Quick add** — type a title in the widget footer and press Enter. The task
-   lands on today, in your default category, with medium priority.
+   uses today in Today and tomorrow in Upcoming. Other views start without
+   a date. Choosing a list assigns new tasks to it. The widget remembers the
+   selected view across restarts.
 2. **Complete** — click the round checkbox. Today's progress updates
-   immediately; completed tasks stay visible with a line-through.
+   immediately; expand Completed to review finished work.
 3. **Overdue** — tasks past their due date appear in the OVERDUE section with
    their original date and days late. They are never silently moved to today.
-4. **Upcoming** — if today has no plans (even if all of today's tasks are
-   completed, today still counts as planned), tomorrow and the day after are
-   shown grouped by date.
+4. **Upcoming** — when today is empty or complete, Today previews the next
+   six pending tasks grouped by date. Select Upcoming to see the full schedule.
+   Unscheduled shows tasks without a due date across lists. Inbox is a list
+   that can contain both dated and undated tasks.
 5. **Edit details** — click a task to change notes, date, time, category or
    priority. A repeating instance can switch to "Edit rule" to change the
    series; deleted instances stay deleted.
 6. **Search** — the widget magnifier filters the visible sections; the manager's
    All Tasks view searches everything with category/status filters.
-7. **Categories** — Manager → Categories. Built-ins can be renamed/recolored but
-   not deleted; deleting a custom category requires choosing where its tasks go.
+7. **My lists** — use + to create a list or Manage lists to rename, recolor
+   and delete lists. Choose a destination for tasks before deleting a list.
 8. **Settings** — theme, interface language (English / 简体中文), always-on-top,
    launch at startup, startup behavior (silent / open widget / open Manager on
    Today), default category, JSON export/import, database backup, database

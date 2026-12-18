@@ -14,9 +14,10 @@ import type { Task } from "@/types";
 interface WidgetTaskRowProps {
   task: Task;
   overdue?: boolean;
+  showDate?: boolean;
 }
 
-export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
+export function WidgetTaskRow({ task, overdue, showDate }: WidgetTaskRowProps) {
   const categories = useAppStore((state) => state.categories);
   const toggleTask = useAppStore((state) => state.toggleTask);
   const deleteTask = useAppStore((state) => state.deleteTask);
@@ -26,7 +27,7 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
 
   const category = categories.find((item) => item.id === task.categoryId);
   const completed = task.status === "completed";
-  const daysLate = overdue ? overdueDays(task.dueDate) : 0;
+  const daysLate = overdue && task.dueDate ? overdueDays(task.dueDate) : 0;
 
   return (
     <>
@@ -88,6 +89,9 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
               </span>
             ) : null}
             <PriorityBadge priority={task.priority} showLabel={false} />
+            {showDate && !overdue && (
+              <span>{task.dueDate ?? t("date.noDate")}</span>
+            )}
             {task.dueTime ? (
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <Clock size={10} strokeWidth={2.2} />
@@ -96,7 +100,7 @@ export function WidgetTaskRow({ task, overdue }: WidgetTaskRowProps) {
             ) : null}
             {overdue ? (
               <span className="overdue-pill">
-                {t("task.due", { date: shortDate(task.dueDate, language) })}
+                {t("task.due", { date: task.dueDate ? shortDate(task.dueDate, language) : t("date.noDate") })}
                 {daysLate > 0
                   ? ` · ${t("task.overdueDays", { days: daysLate })}`
                   : ""}

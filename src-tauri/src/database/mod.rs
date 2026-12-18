@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::error::AppResult;
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 pub fn db_path(app: &AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
@@ -57,13 +57,17 @@ pub fn migrate(conn: &Connection) -> AppResult<()> {
     if current < 2 {
         tx.execute_batch(MIGRATION_V2)?;
     }
+    tx.execute_batch(MIGRATION_V3)?;
+    if current == 0 {
+        tx.execute_batch(STARTER_LISTS)?;
+    }
     ensure_defaults(&tx)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;
     Ok(())
 }
 
-/// Re-creates preset categories and settings keys when missing. Used after a
+/// Re-creates the Inbox and settings keys when missing. Used after a
 /// migration and after an import that replaces the database contents.
 pub fn ensure_defaults(conn: &Connection) -> AppResult<()> {
     conn.execute_batch(DEFAULT_ROWS)?;
@@ -226,13 +230,51 @@ DROP TABLE IF EXISTS reminders;
 DELETE FROM settings WHERE key = 'notifications_enabled';
 "#;
 
-const DEFAULT_ROWS: &str = r#"
+// Rebuild without the NOT NULL constraint, retaining column order and indexes.
+const MIGRATION_V3: &str = r#"
+ALTER TABLE tasks RENAME TO tasks_v2;
+CREATE TABLE IF NOT EXISTS tasks (
+    id                       TEXT PRIMARY KEY,
+    title                    TEXT NOT NULL,
+    description              TEXT NOT NULL DEFAULT '',
+    due_date                 TEXT,
+    start_date               TEXT,
+    due_time                 TEXT,
+    category_id              TEXT NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
+    priority                 TEXT NOT NULL DEFAULT 'medium'
+                             CHECK (priority IN ('low', 'medium', 'high')),
+    status                   TEXT NOT NULL DEFAULT 'pending'
+                             CHECK (status IN ('pending', 'completed')),
+    completed_at             TEXT,
+    created_at               TEXT NOT NULL,
+    updated_at               TEXT NOT NULL,
+    recurrence_series_id     TEXT REFERENCES recurrence_series(id) ON DELETE SET NULL,
+    recurrence_instance_date TEXT
+);
+
+INSERT INTO tasks SELECT * FROM tasks_v2;
+DROP TABLE tasks_v2;
+CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_tasks_category ON tasks(category_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_series ON tasks(recurrence_series_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_series_instance
+    ON tasks(recurrence_series_id, recurrence_instance_date)
+    WHERE recurrence_series_id IS NOT NULL;
+
+"#;
+
+const STARTER_LISTS: &str = r#"
 INSERT OR IGNORE INTO categories (id, name, color, is_default, sort_order, created_at) VALUES
-    ('cat-inbox',    'Inbox',    '#7A8494', 1, 0, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('cat-study',    'Study',    '#5B82D9', 1, 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('cat-work',     'Work',     '#6F72C9', 1, 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('cat-personal', 'Personal', '#C77D9B', 1, 3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('cat-health',   'Health',   '#4E9A82', 1, 4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+"#;
+
+const DEFAULT_ROWS: &str = r#"
+INSERT OR IGNORE INTO categories (id, name, color, is_default, sort_order, created_at) VALUES
+    ('cat-inbox',    'Inbox',    '#7A8494', 1, 0, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 
 INSERT OR IGNORE INTO settings (key, value) VALUES
     ('theme', 'system'),
@@ -244,6 +286,44 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migration_preserves_v2_tasks_and_allows_clearing_dates() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA_V1).unwrap();
+        conn.execute_batch(DEFAULT_ROWS).unwrap();
+        conn.execute_batch(
+            "PRAGMA user_version = 2;
+            INSERT INTO tasks(id,title,due_date,category_id,created_at,updated_at)
+            VALUES ('a','keep','2026-01-01','cat-inbox','a','a');",
+        )
+        .unwrap();
+        migrate(&conn).unwrap();
+        assert_eq!(
+            tasks::get(&conn, "a").unwrap().unwrap().due_date.as_deref(),
+            Some("2026-01-01")
+        );
+        conn.execute("UPDATE tasks SET due_date = NULL", [])
+            .unwrap();
+        let query = models::TaskQuery {
+            unscheduled: true,
+            ..Default::default()
+        };
+        assert_eq!(tasks::list(&conn, &query).unwrap()[0].title, "keep");
+        let json = export::to_json(&conn).unwrap();
+        export::import_json(&conn, &json, "replace").unwrap();
+        assert!(tasks::get(&conn, "a").unwrap().unwrap().due_date.is_none());
+    }
+
+    #[test]
+    fn deleted_starter_list_stays_deleted_after_restore() {
+        let conn = open_in_memory().unwrap();
+        assert!(categories::delete(&conn, "cat-inbox", "cat-work").is_err());
+        categories::delete(&conn, "cat-work", "cat-inbox").unwrap();
+        let json = export::to_json(&conn).unwrap();
+        export::import_json(&conn, &json, "replace").unwrap();
+        assert!(categories::get(&conn, "cat-work").unwrap().is_none());
+    }
 
     #[test]
     fn migration_creates_defaults_once() {

@@ -17,6 +17,7 @@ export function makeCategory(
     sortOrder: 0,
     createdAt: "2026-01-01T00:00:00Z",
     taskCount: 0,
+    pendingCount: 0,
     ...overrides,
   };
 }

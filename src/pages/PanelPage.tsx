@@ -48,7 +48,8 @@ function PanelRow({
 }) {
   const { t } = useI18n();
   const completed = task.status === "completed";
-  const daysLate = overdue ? overdueDays(task.dueDate) : 0;
+  const today = useAppStore(state => state.widget?.today);
+  const daysLate = overdue && task.dueDate ? overdueDays(task.dueDate, today) : 0;
   const hasMeta = Boolean(category || task.dueTime || overdue);
 
   return (
@@ -97,7 +98,7 @@ function PanelRow({
             {overdue ? (
               <span className="overdue-pill">
                 {t("task.due", {
-                  date: shortDate(task.dueDate, language),
+                  date: task.dueDate ? shortDate(task.dueDate, language) : t("date.noDate"),
                 })}
                 {daysLate > 0
                   ? ` · ${t("task.overdueDays", { days: daysLate })}`

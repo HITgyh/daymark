@@ -107,6 +107,7 @@ pub struct CategoryView {
     #[serde(flatten)]
     pub category: Category,
     pub task_count: i64,
+    pub pending_count: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,7 +117,7 @@ pub struct Task {
     pub title: String,
     pub description: String,
     /// Local calendar date, `YYYY-MM-DD`.
-    pub due_date: String,
+    pub due_date: Option<String>,
     pub start_date: Option<String>,
     /// Local wall-clock time, `HH:MM`.
     pub due_time: Option<String>,
@@ -226,6 +227,8 @@ pub struct TaskQuery {
     /// Order by due date first (used by the All Tasks / Upcoming views).
     #[serde(default)]
     pub order_by_due: bool,
+    #[serde(default)]
+    pub unscheduled: bool,
 }
 
 fn default_true() -> bool {
@@ -257,7 +260,7 @@ pub struct UpdateTaskInput {
     pub title: String,
     #[serde(default)]
     pub description: Option<String>,
-    pub due_date: String,
+    pub due_date: Option<String>,
     #[serde(default)]
     pub start_date: Option<String>,
     #[serde(default)]

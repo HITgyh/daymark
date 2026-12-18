@@ -7,9 +7,8 @@ Daymark uses a single SQLite file, opened with:
 * `synchronous = NORMAL`
 * `busy_timeout = 5000 ms`
 
-Schema version is tracked with `PRAGMA user_version` (currently `2`). Migrations
-run inside a transaction; `migrate` is idempotent and also ensures preset
-categories and settings keys exist.
+Schema version is tracked with `PRAGMA user_version` (currently `3`). Migrations
+run inside a transaction; `migrate` is idempotent and also ensures Inbox and settings keys exist.
 
 Migration history:
 
@@ -17,6 +16,9 @@ Migration history:
   exceptions, reminders, settings).
 * **v2** — reminder feature removed: drops the `reminders` table and deletes the
   obsolete `notifications_enabled` setting. Existing tasks are untouched.
+
+* **v3** — rebuilds tasks with nullable due dates and recreates the indexes.
+  Fresh installations get four removable starter lists in addition to Inbox.
 
 Default location:
 
@@ -50,7 +52,7 @@ file lives there too.
 | `id` | TEXT PK | UUID or preset id. |
 | `name` | TEXT NOT NULL UNIQUE | Case-insensitive uniqueness enforced in the DAO. |
 | `color` | TEXT NOT NULL | `#RRGGBB`, low-saturation palette. |
-| `is_default` | INTEGER NOT NULL | 1 for the five built-ins; built-ins cannot be deleted. |
+| `is_default` | INTEGER NOT NULL | 1 for preset lists. Only cat-inbox is protected from deletion. |
 | `sort_order` | INTEGER NOT NULL | Display order. |
 | `created_at` | TEXT NOT NULL | UTC RFC 3339. |
 
@@ -83,7 +85,7 @@ transaction.
 | `id` | TEXT PK | |
 | `title` | TEXT NOT NULL | Trimmed, max 500 chars. |
 | `description` | TEXT NOT NULL DEFAULT '' | |
-| `due_date` | TEXT NOT NULL | Local date. |
+| `due_date` | TEXT | Local date or NULL for unscheduled tasks. |
 | `start_date` | TEXT NULL | Optional local date. |
 | `due_time` | TEXT NULL | `HH:MM`. |
 | `category_id` | TEXT FK → categories | `ON DELETE RESTRICT`; migration is mandatory. |
@@ -132,11 +134,11 @@ Widget bounds are written live by the frontend on move/resize (debounced) and
 act as the primary geometry mirror; the window-state plugin's JSON file is a
 secondary snapshot.
 
-## Export format (version 2)
+## Export format (version 3)
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "exportedAt": "2026-12-15T10:00:00Z",
   "categories": [ ... ],
   "tasks": [ ... ],

@@ -26,8 +26,10 @@ export function TaskLine({ task }: TaskLineProps) {
   const category = categories.find((item) => item.id === task.categoryId);
   const completed = task.status === "completed";
   const today = todayISO();
-  const isOverdue = task.dueDate < today && !completed;
-  const daysLate = isOverdue ? overdueDays(task.dueDate, today) : 0;
+  const dateLabel = !task.dueDate ? t("date.noDate")
+    : task.dueDate.slice(0, 4) === today.slice(0, 4) ? shortDate(task.dueDate, language) : task.dueDate;
+  const isOverdue = task.dueDate !== null && task.dueDate < today && !completed;
+  const daysLate = isOverdue && task.dueDate ? overdueDays(task.dueDate, today) : 0;
 
   return (
     <>
@@ -91,7 +93,7 @@ export function TaskLine({ task }: TaskLineProps) {
               <span className="overdue-pill">
                 <CalendarDays size={10} strokeWidth={2.2} />
                 {t("task.due", {
-                  date: shortDate(task.dueDate, language),
+                  date: dateLabel,
                 })}
                 {daysLate > 0
                   ? ` · ${t("task.overdueDays", { days: daysLate })}`
@@ -100,7 +102,7 @@ export function TaskLine({ task }: TaskLineProps) {
             ) : (
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <CalendarDays size={11} strokeWidth={2} />
-                {shortDate(task.dueDate, language)}
+                {dateLabel}
               </span>
             )}
             {task.dueTime ? (

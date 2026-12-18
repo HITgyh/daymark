@@ -1,30 +1,15 @@
-import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { TaskLine } from "@/components/manager/TaskLine";
 import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
-import { todayISO } from "@/utils/dates";
 import { cn } from "@/lib/utils";
 
 export function TodayView() {
-  const tasks = useAppStore((state) => state.tasks);
-  const tasksLoading = useAppStore((state) => state.tasksLoading);
-  const loadTasks = useAppStore((state) => state.loadTasks);
+  const widget = useAppStore(state => state.widget);
   const { t } = useI18n();
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    const today = todayISO();
-    void loadTasks({
-      fromDate: today,
-      toDate: today,
-      includeCompleted: true,
-    }).then(() => setLoaded(true));
-  }, [loadTasks]);
-
-  if (!loaded) {
+  if (!widget) {
     return (
       <div className="card-surface flex items-center justify-center rounded-[16px] py-14">
         <div className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
@@ -32,11 +17,12 @@ export function TodayView() {
     );
   }
 
+  const tasks = widget.todayTasks;
   const total = tasks.length;
   const completed = tasks.filter((task) => task.status === "completed").length;
   const progress = total > 0 ? (completed / total) * 100 : 0;
 
-  if (total === 0) {
+  if (total === 0 && !widget.overdueTasks.length) {
     return (
       <EmptyState
         icon={<CalendarDays size={18} />}
@@ -48,7 +34,15 @@ export function TodayView() {
 
   return (
     <div>
-      <div className="card-surface mb-4 flex items-center gap-4 rounded-[14px] px-4 py-3.5">
+      {widget.overdueTasks.length > 0 && (
+        <section className="mb-5">
+          <h2 className="mb-2 px-1 text-sm font-semibold text-muted">{t("widget.overdue")}</h2>
+          <div className="card-surface divide-y divide-line/60 rounded-[16px]">
+            {widget.overdueTasks.map(task => <TaskLine key={task.id} task={task} />)}
+          </div>
+        </section>
+      )}
+      {total > 0 && <div className="card-surface mb-4 flex items-center gap-4 rounded-[14px] px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className="text-[11.5px] text-muted">
@@ -69,12 +63,12 @@ export function TodayView() {
         <span className="count-pill px-2 py-1 text-[11px]">
           {Math.round(progress)}%
         </span>
-      </div>
+      </div>}
 
       <div
         className={cn(
           "card-surface divide-y divide-line/60 overflow-hidden rounded-[16px] transition-opacity duration-150",
-          tasksLoading && "opacity-60",
+
         )}
       >
         {tasks.map((task) => (

@@ -13,7 +13,7 @@ import {
 import { categoryDisplayName } from "@/lib/categories";
 import { useI18n } from "@/lib/useI18n";
 import { useAppStore } from "@/stores/appStore";
-import { todayISO, weekdayIndex } from "@/utils/dates";
+import { addDaysISO, todayISO, weekdayIndex } from "@/utils/dates";
 import type {
   Priority,
   RecurrenceSeries,
@@ -94,7 +94,7 @@ export function TaskEditorDialog() {
     if (editing) {
       setTitle(editing.title);
       setDescription(editing.description);
-      setDueDate(editing.dueDate);
+      setDueDate(editing.dueDate ?? "");
       setStartDate(editing.startDate ?? "");
       setDueTime(editing.dueTime ?? "");
       setCategoryId(editing.categoryId);
@@ -103,15 +103,15 @@ export function TaskEditorDialog() {
       if (seriesForTask) {
         applySeriesToRuleForm(seriesForTask);
       } else {
-        resetRuleForm(editing.dueDate, editing.dueTime ?? "");
+        resetRuleForm(editing.dueDate ?? "", editing.dueTime ?? "");
       }
     } else {
       setTitle(editor.presetTitle);
       setDescription("");
-      setDueDate(todayISO());
+      setDueDate(editor.defaults ? editor.defaults.dueDate ?? "" : todayISO());
       setStartDate("");
       setDueTime("");
-      setCategoryId(settings.defaultCategoryId);
+      setCategoryId(editor.defaults?.categoryId ?? settings.defaultCategoryId);
       setPriority("medium");
       setRepeatEnabled(false);
       resetRuleForm(todayISO(), "");
@@ -119,6 +119,7 @@ export function TaskEditorDialog() {
   }, [
     editor.open,
     editor.presetTitle,
+    editor.defaults,
     editing?.id,
     settings.defaultCategoryId,
   ]);
@@ -300,9 +301,9 @@ export function TaskEditorDialog() {
         id: editing.id,
         title,
         description,
-        dueDate,
+        dueDate: dueDate || null,
         startDate: startDate || null,
-        dueTime: dueTime || null,
+        dueTime: dueDate && dueTime || null,
         categoryId,
         priority,
       });
@@ -342,9 +343,9 @@ export function TaskEditorDialog() {
     const result = await createTask({
       title,
       description,
-      dueDate,
+      dueDate: dueDate || null,
       startDate: startDate || null,
-      dueTime: dueTime || null,
+      dueTime: dueDate && dueTime || null,
       categoryId,
       priority,
     });
@@ -422,20 +423,41 @@ export function TaskEditorDialog() {
                 id="task-due"
                 type="date"
                 value={dueDate}
-                onChange={(event) => setDueDate(event.target.value)}
-                disabled={ruleMode}
+                onChange={(event) => {
+                  setDueDate(event.target.value);
+                  if (!event.target.value) setDueTime("");
+                }}
+                required={Boolean(editing?.recurrenceSeriesId)}
+                disabled={ruleMode || repeatEnabled}
               />
             </div>
             <div>
               <FieldLabel htmlFor="task-time">{t("editor.time")}</FieldLabel>
               <Input
                 id="task-time"
+                disabled={!dueDate && !ruleMode && !repeatEnabled}
                 type="time"
                 value={dueTime}
                 onChange={(event) => setDueTime(event.target.value)}
               />
             </div>
           </div>
+
+          {!ruleMode && !repeatEnabled && (
+            <div className="flex gap-2">
+              {(["noDate", "today", "tomorrow"] as const).map((key) => {
+                const date = key === "noDate" ? "" : addDaysISO(todayISO(), key === "today" ? 0 : 1);
+                if (!date && editing?.recurrenceSeriesId) return null;
+                return (
+                  <button key={key} type="button" aria-pressed={dueDate === date}
+                    className="rounded-lg bg-surface-muted px-3 py-1 text-xs text-muted hover:text-accent aria-pressed:bg-accent-soft aria-pressed:text-accent"
+                    onClick={() => { setDueDate(date); if (!date) setDueTime(""); }}>
+                    {t(`date.${key}`)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

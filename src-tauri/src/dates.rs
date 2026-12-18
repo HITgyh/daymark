@@ -11,6 +11,7 @@ pub fn today_local() -> NaiveDate {
     Local::now().date_naive()
 }
 
+#[cfg(test)]
 pub fn today_string() -> String {
     today_local().format("%Y-%m-%d").to_string()
 }

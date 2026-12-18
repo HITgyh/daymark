@@ -35,13 +35,16 @@ multi-monitor DPI, MSI flow).
 ## Today / Overdue / Upcoming
 
 - [ ] Add a task for today via the footer input + Enter. It appears in TODAY.
-- [ ] Complete it; it stays visible with a line-through and progress updates.
-- [ ] With today's tasks all completed and no other tasks, the widget still shows
-      TODAY (it must not switch to the next two days).
+- [ ] Complete it. Check progress, expand Completed, and reopen the task.
+- [ ] With today finished, verify the preview shows up to six pending tasks
+      across dates, including tasks 5, 10 and 45 days away.
+- [ ] Switch to Work, add a task, restart and verify Work is remembered.
+- [ ] Confirm that the task is also in Unscheduled. Set a date and verify it
+      leaves Unscheduled but stays in Work. Clear the date and verify time clears.
 - [ ] Add a task dated yesterday; it appears in OVERDUE with its original date
       and "1d overdue". Completing it removes it from OVERDUE.
 - [ ] With no tasks today, the widget shows "Nothing planned for today."
-      plus tomorrow/day-after tasks grouped by date.
+      plus the next six pending tasks grouped by date.
 - [ ] Leave the app running across midnight, or change the system date: TODAY,
       OVERDUE and the future groups update without restarting.
 
@@ -50,7 +53,7 @@ multi-monitor DPI, MSI flow).
 - [ ] Create/edit a task with notes, time, category and priority. Confirm there
       is no reminder field in the editor or metadata.
 - [ ] Create a custom category, recolor it, rename it.
-- [ ] Try to delete a built-in category: not possible.
+- [ ] Verify Inbox is protected. Delete another starter list and verify it stays deleted after export and restore.
 - [ ] Delete a custom category with tasks: choose a migration target; tasks move
       and none are lost.
 - [ ] Search in the widget and in Manager → All Tasks.

@@ -48,7 +48,7 @@ OS login / user launch
 | `services/api.ts` | Thin typed wrappers around Tauri `invoke` commands. |
 | `stores/appStore.ts` | Single Zustand store: settings, categories, widget data, manager query/results, editor state, toasts, event listeners, theme application. |
 | `utils/dates.ts` | Local calendar-date helpers built on `date-fns`. |
-| `pages/WidgetPage.tsx` | The desktop widget: Today, Overdue, future two days, search, quick add. |
+| `pages/WidgetPage.tsx` | The desktop widget: Today, Overdue, next six tasks, list switcher, search, quick add. |
 | `pages/ManagerPage.tsx` | Today / Upcoming / All Tasks / Categories / Settings. |
 | `pages/PanelPage.tsx` | macOS menu bar panel: read-only Today / Overdue / Upcoming list, natural-height reporting (`resize_panel`), Open Widget / Open Today / Settings / Quit App actions, Esc to hide. |
 | `lib/i18n.ts`, `lib/useI18n.ts` | English/简体中文 catalogs, `translate(language, key, params)` interpolation, React hook bound to the `language` setting, and `categoryDisplayName` for preset category labels. |
@@ -79,16 +79,15 @@ WAL mode with foreign keys enabled and a 5-second busy timeout.
 The backend implements `tasks::widget_data(conn, today)`:
 
 1. **Today** contains every task whose `due_date = today`, completed or not.
-   `hasTodayPlans` is true whenever at least one such row exists. Completing all
-   of today's tasks does **not** switch the widget to future tasks.
+   `hasTodayPlans` is true whenever at least one such row exists. Completed tasks are collapsible.
 2. **Overdue** contains tasks with `due_date < today AND status = 'pending'`.
    It is independent of the today/upcoming switch. Sorting is oldest due date
    first. Overdue tasks are never rewritten to today.
-3. **Upcoming** is only returned when `hasTodayPlans` is false: tasks on
-   tomorrow and the day after, grouped by date. The frontend shows the empty
-   "Nothing planned for today / Enjoy your free time" state before these groups.
-4. If today, tomorrow and the day after are all empty, the widget shows the
-   empty state and a concise hint.
+3. **Upcoming preview** shows up to six pending future tasks by date, time,
+   priority and creation order when no task is pending today. The macOS menu
+   panel retains the two-day preview only for empty days.
+4. **Unscheduled** selects NULL due dates across lists. An Inbox task can
+   have any due date. Both windows use the same defaults for each view.
 
 Ordering inside a day: pending before completed, timed tasks by time, untimed
 tasks after timed ones, then creation time.
@@ -102,7 +101,7 @@ idempotent across restarts, day changes and concurrent triggers.
 
 `series::materialize_series` expands the rule over `[max(today, start_date),
 min(today + 30 days, end_date)]` and inserts missing instances with
-`INSERT OR IGNORE`. Materialization runs at startup, on the scheduler's date or
+`INSERT OR IGNORE`. Sparse series also generate enough future occurrences for a six-task preview, respecting exceptions and end dates. Materialization runs at startup, on the scheduler's date or
 UTC offset change, after creating/editing a series, and after importing data.
 
 * Monthly day 31 clamps to the month's last day; yearly Feb 29 clamps in

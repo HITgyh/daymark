@@ -4,10 +4,10 @@ export type RecurrenceType = "daily" | "weekly" | "monthly" | "yearly" | "custom
 export type Theme = "light" | "dark" | "system";
 export type Language = "en" | "zh";
 export type StartupBehavior = "silent" | "widget" | "manager";
+export type TaskView = "today" | "upcoming" | "all" | "unscheduled" | `list:${string}`;
 export type ManagerSection =
-  | "today"
-  | "upcoming"
-  | "all"
+  | TaskView
+  | "completed"
   | "categories"
   | "settings";
 
@@ -22,6 +22,7 @@ export interface Category {
 
 export interface CategoryView extends Category {
   taskCount: number;
+  pendingCount: number;
 }
 
 export interface Task {
@@ -29,7 +30,7 @@ export interface Task {
   title: string;
   description: string;
   /** Local calendar date, YYYY-MM-DD. */
-  dueDate: string;
+  dueDate: string | null;
   startDate: string | null;
   /** Local wall-clock time, HH:MM. */
   dueTime: string | null;
@@ -101,6 +102,7 @@ export interface TaskQuery {
   seriesId?: string | null;
   includeCompleted?: boolean;
   orderByDue?: boolean;
+  unscheduled?: boolean;
 }
 
 export interface CreateTaskInput {
@@ -117,7 +119,7 @@ export interface UpdateTaskInput {
   id: string;
   title: string;
   description?: string | null;
-  dueDate: string;
+  dueDate: string | null;
   startDate?: string | null;
   dueTime?: string | null;
   categoryId: string;

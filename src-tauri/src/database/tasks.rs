@@ -15,7 +15,9 @@ use super::{map_task, TASK_ORDER, TASK_SELECT};
 pub fn get(conn: &Connection, id: &str) -> AppResult<Option<Task>> {
     let sql = format!("{TASK_SELECT} WHERE t.id = ?1");
     let mut stmt = conn.prepare(&sql)?;
-    let task = stmt.query_row(params![id], |row| map_task(row)).optional()?;
+    let task = stmt
+        .query_row(params![id], |row| map_task(row))
+        .optional()?;
     Ok(task)
 }
 
@@ -24,6 +26,9 @@ pub fn list(conn: &Connection, query: &TaskQuery) -> AppResult<Vec<Task>> {
     let mut clauses: Vec<String> = Vec::new();
     let mut values: Vec<Value> = Vec::new();
 
+    if query.unscheduled {
+        clauses.push("t.due_date IS NULL".into());
+    }
     if !query.include_completed {
         clauses.push("t.status = 'pending'".into());
     }
@@ -60,7 +65,7 @@ pub fn list(conn: &Connection, query: &TaskQuery) -> AppResult<Vec<Task>> {
     }
     if query.order_by_due {
         sql.push_str(
-            " ORDER BY t.due_date ASC,
+            " ORDER BY t.due_date IS NULL, t.due_date ASC,
               CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END ASC,
               CASE WHEN t.due_time IS NULL THEN 1 ELSE 0 END ASC,
               t.due_time ASC, t.created_at ASC",
@@ -74,13 +79,14 @@ pub fn list(conn: &Connection, query: &TaskQuery) -> AppResult<Vec<Task>> {
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
-pub fn create(conn: &Connection, input: CreateTaskInput, default_category: &str) -> AppResult<Task> {
+pub fn create(
+    conn: &Connection,
+    input: CreateTaskInput,
+    default_category: &str,
+) -> AppResult<Task> {
     let title = validate_title(&input.title)?;
-    let due_date = input
-        .due_date
-        .clone()
-        .unwrap_or_else(dates::today_string);
-    validate_date(&due_date, "due date")?;
+    let due_date = input.due_date;
+    validate_due(due_date.as_deref(), input.due_time.as_deref())?;
     if let Some(start) = input.start_date.as_deref() {
         validate_date(start, "start date")?;
     }
@@ -119,9 +125,18 @@ pub fn create(conn: &Connection, input: CreateTaskInput, default_category: &str)
     get(conn, &id)?.ok_or_else(|| AppError::validation("task was not created"))
 }
 
+fn replenish_series(conn: &Connection, id: Option<&str>, today: NaiveDate) -> AppResult<()> {
+    if let Some(id) = id {
+        if let Some(rule) = super::series::get(conn, id)? {
+            super::series::materialize_series(conn, &rule, today)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn update(conn: &Connection, input: UpdateTaskInput) -> AppResult<Task> {
     let title = validate_title(&input.title)?;
-    validate_date(&input.due_date, "due date")?;
+    validate_due(input.due_date.as_deref(), input.due_time.as_deref())?;
     if let Some(start) = input.start_date.as_deref() {
         validate_date(start, "start date")?;
     }
@@ -130,8 +145,10 @@ pub fn update(conn: &Connection, input: UpdateTaskInput) -> AppResult<Task> {
     }
     ensure_category(conn, &input.category_id)?;
 
-    let existing = get(conn, &input.id)?
-        .ok_or_else(|| AppError::validation("task not found"))?;
+    let existing = get(conn, &input.id)?.ok_or_else(|| AppError::validation("task not found"))?;
+    if existing.recurrence_series_id.is_some() && input.due_date.is_none() {
+        return Err(AppError::validation("repeating tasks require a date"));
+    }
     let priority = input.priority.unwrap_or(existing.priority);
 
     let now = dates::utc_now_iso();
@@ -151,6 +168,11 @@ pub fn update(conn: &Connection, input: UpdateTaskInput) -> AppResult<Task> {
             now,
             input.id
         ],
+    )?;
+    replenish_series(
+        &tx,
+        existing.recurrence_series_id.as_deref(),
+        dates::today_local(),
     )?;
     tx.commit()?;
     get(conn, &input.id)?.ok_or_else(|| AppError::validation("task not found"))
@@ -173,11 +195,23 @@ pub fn set_completed(conn: &Connection, id: &str, completed: bool) -> AppResult<
     if changed == 0 {
         return Err(AppError::validation("task not found"));
     }
+    let task = get(&tx, id)?.ok_or_else(|| AppError::validation("task not found"))?;
+    if completed {
+        replenish_series(
+            &tx,
+            task.recurrence_series_id.as_deref(),
+            dates::today_local(),
+        )?;
+    }
     tx.commit()?;
-    get(conn, id)?.ok_or_else(|| AppError::validation("task not found"))
+    Ok(task)
 }
 
 pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
+    delete_at(conn, id, dates::today_local())
+}
+
+pub(super) fn delete_at(conn: &Connection, id: &str, today: NaiveDate) -> AppResult<()> {
     let task = get(conn, id)?.ok_or_else(|| AppError::validation("task not found"))?;
     let tx = conn.unchecked_transaction()?;
     if let (Some(series_id), Some(instance_date)) = (
@@ -192,11 +226,20 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
         )?;
     }
     tx.execute("DELETE FROM tasks WHERE id = ?1", params![id])?;
+    replenish_series(&tx, task.recurrence_series_id.as_deref(), today)?;
     tx.commit()?;
     Ok(())
 }
 
 pub fn widget_data(conn: &Connection, today: NaiveDate) -> AppResult<WidgetData> {
+    widget_for_window(conn, today, false)
+}
+
+pub fn widget_for_window(
+    conn: &Connection,
+    today: NaiveDate,
+    panel: bool,
+) -> AppResult<WidgetData> {
     let today_str = dates::format_date(today);
     let tomorrow = dates::add_days(today, 1);
     let day_after = dates::add_days(today, 2);
@@ -206,10 +249,21 @@ pub fn widget_data(conn: &Connection, today: NaiveDate) -> AppResult<WidgetData>
     let has_today_plans = !today_tasks.is_empty();
 
     let mut upcoming_groups = Vec::new();
-    if !has_today_plans {
+    if !has_today_plans
+        || (!panel
+            && today_tasks
+                .iter()
+                .all(|t| t.status == TaskStatus::Completed))
+    {
         let mut grouped: BTreeMap<String, Vec<Task>> = BTreeMap::new();
-        for task in query_for_dates(conn, &tomorrow, &day_after)? {
-            grouped.entry(task.due_date.clone()).or_default().push(task);
+        for task in if panel {
+            query_for_dates(conn, &tomorrow, &day_after)?
+        } else {
+            next_tasks(conn, &today_str)?
+        } {
+            if let Some(date) = task.due_date.clone() {
+                grouped.entry(date).or_default().push(task);
+            }
         }
         for (date, tasks) in grouped {
             upcoming_groups.push(UpcomingGroup {
@@ -232,7 +286,7 @@ pub fn widget_data(conn: &Connection, today: NaiveDate) -> AppResult<WidgetData>
         today_completed,
         today_tasks,
         overdue_tasks,
-        show_upcoming: !has_today_plans && !upcoming_groups.is_empty(),
+        show_upcoming: !upcoming_groups.is_empty(),
         upcoming_groups,
     })
 }
@@ -257,11 +311,20 @@ pub fn query_overdue(conn: &Connection, today: &str) -> AppResult<Vec<Task>> {
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
-fn query_for_dates(
-    conn: &Connection,
-    from: &NaiveDate,
-    to: &NaiveDate,
-) -> AppResult<Vec<Task>> {
+fn next_tasks(conn: &Connection, today: &str) -> AppResult<Vec<Task>> {
+    let sql = format!(
+        "{TASK_SELECT}
+        WHERE t.status = 'pending' AND t.due_date > ?1
+        ORDER BY t.due_date, t.due_time IS NULL, t.due_time,
+          CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
+          t.created_at, t.id LIMIT 6"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([today], map_task)?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+fn query_for_dates(conn: &Connection, from: &NaiveDate, to: &NaiveDate) -> AppResult<Vec<Task>> {
     let sql = format!(
         "{TASK_SELECT}
          WHERE t.due_date IN (?1, ?2)
@@ -276,6 +339,14 @@ fn query_for_dates(
         |row| map_task(row),
     )?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+fn validate_due(date: Option<&str>, time: Option<&str>) -> AppResult<()> {
+    match date {
+        Some(date) => validate_date(date, "due date"),
+        None if time.is_some() => Err(AppError::validation("a due time requires a date")),
+        None => Ok(()),
+    }
 }
 
 pub fn validate_title(title: &str) -> AppResult<String> {
@@ -381,7 +452,33 @@ mod tests {
     }
 
     #[test]
-    fn empty_today_shows_tomorrow_and_day_after() {
+    fn preview_after_completion_is_capped_across_dates_and_skips_done() {
+        let conn = open_in_memory().unwrap();
+        let today = dates::today_local();
+        let task = add(&conn, "today", &date(0));
+        let done = add(&conn, "done", &date(1));
+        set_completed(&conn, &done.id, true).unwrap();
+        for n in [5, 5, 10, 40, 90, 365, 520] {
+            add(&conn, "later", &date(n));
+        }
+        assert!(!widget_data(&conn, today).unwrap().show_upcoming);
+        set_completed(&conn, &task.id, true).unwrap();
+        let data = widget_data(&conn, today).unwrap();
+        assert!(data.show_upcoming);
+        assert_eq!(
+            data.upcoming_groups
+                .iter()
+                .map(|g| g.tasks.len())
+                .sum::<usize>(),
+            6
+        );
+        assert_eq!(data.upcoming_groups[0].date, date(5));
+        assert_eq!(data.upcoming_groups.last().unwrap().date, date(365));
+        assert!(!widget_for_window(&conn, today, true).unwrap().show_upcoming);
+    }
+
+    #[test]
+    fn empty_today_shows_distant_tasks() {
         let conn = open_in_memory().unwrap();
         let today = dates::today_local();
         add(&conn, "Tomorrow", &date(1));
@@ -391,7 +488,7 @@ mod tests {
         let data = widget_data(&conn, today).unwrap();
         assert!(!data.has_today_plans);
         assert!(data.show_upcoming);
-        assert_eq!(data.upcoming_groups.len(), 2);
+        assert_eq!(data.upcoming_groups.len(), 3);
         assert_eq!(data.upcoming_groups[0].date, date(1));
         assert_eq!(data.upcoming_groups[1].date, date(2));
         assert_eq!(data.upcoming_groups[0].count, 1);
@@ -407,7 +504,7 @@ mod tests {
         let data = widget_data(&conn, today).unwrap();
         assert!(data.overdue_tasks.len() == 2);
         // Oldest due date first.
-        assert_eq!(data.overdue_tasks[0].due_date, date(-3));
+        assert_eq!(data.overdue_tasks[0].due_date, Some(date(-3)));
         assert!(!data.show_upcoming);
     }
 
@@ -434,7 +531,7 @@ mod tests {
                 id: timed.id,
                 title: timed.title,
                 description: None,
-                due_date: today.clone(),
+                due_date: Some(today.clone()),
                 start_date: None,
                 due_time: Some("09:00".into()),
                 category_id: "cat-inbox".into(),
@@ -464,7 +561,7 @@ mod tests {
         assert!(after.today_tasks.is_empty());
         assert!(after.overdue_tasks.iter().any(|item| item.id == task.id));
         // The original due date is preserved; it is not rewritten to today.
-        assert_eq!(after.overdue_tasks[0].due_date, due);
+        assert_eq!(after.overdue_tasks[0].due_date, Some(due));
     }
 
     #[test]
@@ -478,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn new_task_defaults_to_today_and_medium_priority() {
+    fn new_task_defaults_to_no_date_and_medium_priority() {
         let conn = open_in_memory().unwrap();
         let task = create(
             &conn,
@@ -495,7 +592,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(task.title, "Defaults");
-        assert_eq!(task.due_date, dates::today_string());
+        assert_eq!(task.due_date, None);
         assert_eq!(task.priority, Priority::Medium);
         assert_eq!(task.category_id, "cat-inbox");
     }

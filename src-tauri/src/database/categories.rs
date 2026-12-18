@@ -19,13 +19,15 @@ pub fn list(conn: &Connection) -> AppResult<Vec<Category>> {
 pub fn list_with_counts(conn: &Connection) -> AppResult<Vec<CategoryView>> {
     let mut stmt = conn.prepare(
         "SELECT c.id, c.name, c.color, c.is_default, c.sort_order, c.created_at,
-                (SELECT COUNT(*) FROM tasks t WHERE t.category_id = c.id) AS task_count
+                (SELECT COUNT(*) FROM tasks t WHERE t.category_id = c.id) AS task_count,
+                (SELECT COUNT(*) FROM tasks t WHERE t.category_id = c.id AND t.status = 'pending') AS pending_count
          FROM categories c ORDER BY c.sort_order ASC, c.name COLLATE NOCASE ASC",
     )?;
     let rows = stmt.query_map([], |row| {
         Ok(CategoryView {
             category: map_category(row)?,
             task_count: row.get(6)?,
+            pending_count: row.get(7)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -73,10 +75,8 @@ pub fn update(conn: &Connection, id: &str, name: &str, color: &str) -> AppResult
 
 pub fn delete(conn: &Connection, id: &str, migrate_to: &str) -> AppResult<()> {
     let category = get(conn, id)?.ok_or_else(|| AppError::validation("category not found"))?;
-    if category.is_default {
-        return Err(AppError::validation(
-            "built-in categories cannot be deleted",
-        ));
+    if category.id == "cat-inbox" {
+        return Err(AppError::validation("Inbox cannot be deleted"));
     }
     if id == migrate_to {
         return Err(AppError::validation(
@@ -134,7 +134,9 @@ fn validate_color(color: &str) -> AppResult<String> {
         && color.starts_with('#')
         && color[1..].chars().all(|c| c.is_ascii_hexdigit());
     if !valid {
-        return Err(AppError::validation("color must be a hex value like #5B82D9"));
+        return Err(AppError::validation(
+            "color must be a hex value like #5B82D9",
+        ));
     }
     Ok(color.to_string())
 }

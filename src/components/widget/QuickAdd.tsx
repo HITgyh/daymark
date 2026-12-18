@@ -3,10 +3,13 @@ import { CornerDownLeft, Plus, SlidersHorizontal } from "lucide-react";
 
 import { useAppStore } from "@/stores/appStore";
 import { useI18n } from "@/lib/useI18n";
-import { todayISO } from "@/utils/dates";
+import type { TaskView } from "@/types";
+import { taskDefaults } from "@/lib/taskViews";
 
-export function QuickAdd({ today }: { today: string }) {
-  const { t } = useI18n();  const quickAddNonce = useAppStore((state) => state.quickAddNonce);
+export function QuickAdd({ today, view }: { today: string; view: TaskView }) {
+  const defaults = taskDefaults(view, today);
+  const { t } = useI18n();
+  const quickAddNonce = useAppStore((state) => state.quickAddNonce);
   const openEditor = useAppStore((state) => state.openEditor);
   const createTask = useAppStore((state) => state.createTask);
   const preferredCategory = useAppStore(
@@ -28,8 +31,8 @@ export function QuickAdd({ today }: { today: string }) {
     setBusy(true);
     const created = await createTask({
       title,
-      dueDate: today || todayISO(),
-      categoryId: preferredCategory,
+      dueDate: defaults.dueDate,
+      categoryId: defaults.categoryId ?? preferredCategory,
       priority: "medium",
     });
     setBusy(false);
@@ -52,7 +55,7 @@ export function QuickAdd({ today }: { today: string }) {
           ref={inputRef}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder={t("quickAdd.placeholder")}
+          placeholder={view === "today" ? t("quickAdd.placeholder") : view === "upcoming" ? t("date.tomorrow") + " · " + t("manager.newTask") : t("date.noDate") + " · " + t("manager.newTask")}
           aria-label={t("quickAdd.label")}
           className="h-10 min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-subtle"
         />
@@ -62,7 +65,7 @@ export function QuickAdd({ today }: { today: string }) {
               type="button"
               title={t("quickAdd.addDetails")}
               aria-label={t("quickAdd.addDetails")}
-              onClick={() => openEditor(null, value.trim())}
+              onClick={() => openEditor(null, value.trim(), defaults)}
               className="icon-btn h-7 w-7"
             >
               <SlidersHorizontal size={13} />

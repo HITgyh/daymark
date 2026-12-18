@@ -8,7 +8,9 @@ use crate::dates;
 use crate::error::{AppError, AppResult};
 use crate::recurrence::{self, RecurrenceRule};
 
-use super::models::{Priority, RecurrenceInput, RecurrenceSeries, RecurrenceType, UpdateSeriesInput};
+use super::models::{
+    Priority, RecurrenceInput, RecurrenceSeries, RecurrenceType, UpdateSeriesInput,
+};
 use super::{map_series, tasks};
 
 const HORIZON_DAYS: i64 = 30;
@@ -31,7 +33,9 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<RecurrenceSeries>> {
                 created_at, updated_at
          FROM recurrence_series WHERE id = ?1",
     )?;
-    let series = stmt.query_row(params![id], |row| map_series(row)).optional()?;
+    let series = stmt
+        .query_row(params![id], |row| map_series(row))
+        .optional()?;
     Ok(series)
 }
 
@@ -140,8 +144,8 @@ pub fn update_at(
         params![input.id, today_str],
     )?;
 
-    let series = get(&tx, &input.id)?
-        .ok_or_else(|| AppError::validation("recurring series not found"))?;
+    let series =
+        get(&tx, &input.id)?.ok_or_else(|| AppError::validation("recurring series not found"))?;
     materialize_series(&tx, &series, today)?;
     tx.commit()?;
     get(conn, &input.id)?.ok_or_else(|| AppError::validation("recurring series not found"))
@@ -209,7 +213,7 @@ pub fn materialize_series(
     let horizon = dates::add_days(today, HORIZON_DAYS);
     let window_end = end.map(|end| end.min(horizon)).unwrap_or(horizon);
     let window_start = today.max(start);
-    if window_start > window_end {
+    if end.is_some_and(|last| last < window_start) {
         return Ok(0);
     }
 
@@ -221,20 +225,56 @@ pub fn materialize_series(
         start_date: start,
         end_date: end,
     };
-    let dates = recurrence::occurrences(&rule, window_start, window_end);
-    if dates.is_empty() {
-        return Ok(0);
-    }
-
+    let mut dates = recurrence::occurrences(&rule, window_start, window_end);
     let mut exceptions: HashSet<String> = HashSet::new();
     {
-        let mut stmt = conn.prepare(
-            "SELECT instance_date FROM recurrence_exceptions WHERE series_id = ?1",
-        )?;
+        let mut stmt =
+            conn.prepare("SELECT instance_date FROM recurrence_exceptions WHERE series_id = ?1")?;
         let rows = stmt.query_map(params![series.id], |row| row.get::<_, String>(0))?;
         for row in rows {
             exceptions.insert(row?);
         }
+    }
+
+    // Sparse series may have no instance within the usual 30-day window.
+    // Keep enough pending instances for a full preview without expanding indefinitely.
+    let mut unavailable = exceptions.clone();
+    let mut stmt = conn.prepare(
+        "SELECT recurrence_instance_date FROM tasks WHERE recurrence_series_id = ?1
+         AND recurrence_instance_date > ?2 AND (status = 'completed' OR due_date <= ?2)",
+    )?;
+    let rows = stmt.query_map(params![series.id, dates::format_date(today)], |row| {
+        row.get::<_, String>(0)
+    })?;
+    for row in rows {
+        unavailable.insert(row?);
+    }
+    let mut count = dates
+        .iter()
+        .filter(|day| **day > today && !unavailable.contains(&dates::format_date(**day)))
+        .count();
+    let last = end.unwrap_or_else(|| NaiveDate::from_ymd_opt(9999, 12, 31).unwrap());
+    let mut cursor = horizon.max(start.pred_opt().unwrap_or(start));
+    let period = match rule.recurrence_type {
+        RecurrenceType::Daily | RecurrenceType::Custom => 1,
+        RecurrenceType::Weekly => 7,
+        RecurrenceType::Monthly => 31,
+        RecurrenceType::Yearly => 366,
+    };
+    while count < 6 && cursor < last {
+        let span = (period * rule.interval.clamp(1, 3650) * 6).min((last - cursor).num_days());
+        let until = dates::add_days(cursor, span);
+        for day in recurrence::occurrences(&rule, dates::add_days(cursor, 1), until) {
+            if unavailable.contains(&dates::format_date(day)) {
+                continue;
+            }
+            dates.push(day);
+            count += 1;
+            if count == 6 {
+                break;
+            }
+        }
+        cursor = until;
     }
 
     let now = dates::utc_now_iso();
@@ -341,7 +381,12 @@ fn normalize(conn: &Connection, input: &RecurrenceInput) -> AppResult<Normalized
 
     Ok(Normalized {
         title,
-        description: input.description.clone().unwrap_or_default().trim().to_string(),
+        description: input
+            .description
+            .clone()
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
         category_id: input.category_id.clone(),
         priority: input.priority.unwrap_or_default(),
         recurrence_type: input.recurrence_type,
@@ -418,6 +463,29 @@ mod tests {
     }
 
     #[test]
+    fn distant_yearly_series_is_visible_before_the_rolling_window() {
+        let conn = open_in_memory().unwrap();
+        let today = date("2026-01-01");
+        let series = create_at(
+            &conn,
+            input(RecurrenceType::Yearly, "2027-05-01", None, vec![], None, 1),
+            today,
+        )
+        .unwrap();
+        assert_eq!(instances(&conn, &series.id).len(), 6);
+        assert_eq!(
+            tasks::widget_data(&conn, today).unwrap().upcoming_groups[0].date,
+            "2027-05-01"
+        );
+        let first = instances(&conn, &series.id).remove(0);
+        tasks::delete_at(&conn, &first.id, today).unwrap();
+        let data = tasks::widget_data(&conn, today).unwrap();
+        assert_eq!(data.upcoming_groups.len(), 6);
+        assert_eq!(data.upcoming_groups[0].date, "2028-05-01");
+        assert_eq!(materialize_all(&conn, today).unwrap(), 0);
+    }
+
+    #[test]
     fn weekly_series_creates_only_selected_weekdays() {
         let conn = open_in_memory().unwrap();
         let today = date("2026-03-02"); // Monday
@@ -436,7 +504,7 @@ mod tests {
         .unwrap();
         let tasks = instances(&conn, &series.id);
         assert!(tasks.iter().all(|task| {
-            let date = dates::parse_date(&task.due_date).unwrap();
+            let date = dates::parse_date(task.due_date.as_deref().unwrap()).unwrap();
             [1, 3, 5].contains(&dates::weekday_iso(date))
         }));
         assert_eq!(tasks.len(), 14); // Mon/Wed/Fri across the 31-day horizon
@@ -447,13 +515,20 @@ mod tests {
         let conn = open_in_memory().unwrap();
         let series = create_at(
             &conn,
-            input(RecurrenceType::Monthly, "2026-01-01", None, vec![], Some(31), 1),
+            input(
+                RecurrenceType::Monthly,
+                "2026-01-01",
+                None,
+                vec![],
+                Some(31),
+                1,
+            ),
             date("2026-02-01"),
         )
         .unwrap();
         let dates: Vec<String> = instances(&conn, &series.id)
             .into_iter()
-            .map(|task| task.due_date)
+            .filter_map(|task| task.due_date)
             .collect();
         assert!(dates.contains(&"2026-02-28".to_string()));
     }
@@ -476,7 +551,10 @@ mod tests {
         .unwrap();
         let tasks = instances(&conn, &series.id);
         assert_eq!(tasks.len(), 5);
-        assert_eq!(tasks.last().unwrap().due_date, "2026-01-05");
+        assert_eq!(
+            tasks.last().unwrap().due_date.as_deref(),
+            Some("2026-01-05")
+        );
     }
 
     #[test]
@@ -491,9 +569,9 @@ mod tests {
         .unwrap();
         let target = instances(&conn, &series.id)
             .into_iter()
-            .find(|task| task.due_date == "2026-01-10")
+            .find(|task| task.due_date.as_deref() == Some("2026-01-10"))
             .unwrap();
-        tasks::delete(&conn, &target.id).unwrap();
+        tasks::delete_at(&conn, &target.id, today).unwrap();
 
         materialize_all(&conn, today).unwrap();
         let remaining = instances(&conn, &series.id);
@@ -515,14 +593,7 @@ mod tests {
             &conn,
             UpdateSeriesInput {
                 id: series.id.clone(),
-                input: input(
-                    RecurrenceType::Weekly,
-                    "2026-01-01",
-                    None,
-                    vec![1],
-                    None,
-                    1,
-                ),
+                input: input(RecurrenceType::Weekly, "2026-01-01", None, vec![1], None, 1),
             },
             today,
         )
@@ -536,9 +607,9 @@ mod tests {
         }
         assert!(tasks
             .iter()
-            .filter(|task| task.due_date > "2026-01-01".to_string())
+            .filter(|task| task.due_date.as_deref() > Some("2026-01-01"))
             .all(|task| {
-                let date = dates::parse_date(&task.due_date).unwrap();
+                let date = dates::parse_date(task.due_date.as_deref().unwrap()).unwrap();
                 dates::weekday_iso(date) == 1
             }));
     }

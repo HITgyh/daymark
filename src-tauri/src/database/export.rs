@@ -8,7 +8,7 @@ use crate::error::{AppError, AppResult};
 use super::models::{Category, ExportBundle, RecurrenceSeries, Task, TaskQuery};
 use super::{categories, ensure_defaults, series, settings, tasks};
 
-pub const EXPORT_VERSION: u32 = 2;
+pub const EXPORT_VERSION: u32 = 3;
 
 pub struct ImportCounts {
     pub categories: usize,
@@ -65,7 +65,7 @@ pub fn import_json(conn: &Connection, json: &str, mode: &str) -> AppResult<Impor
     for category in &bundle.categories {
         insert_category(&tx, category, mode)?;
     }
-    // Imported categories may be a subset; make sure presets still exist
+    // Imported categories may be a subset; make sure Inbox still exists
     // without overwriting anything the backup brought along.
     ensure_defaults(&tx)?;
     for item in &bundle.series {
@@ -121,13 +121,19 @@ fn validate(conn: &Connection, bundle: &ExportBundle, mode: &str) -> AppResult<(
             || !color.starts_with('#')
             || !color[1..].chars().all(|c| c.is_ascii_hexdigit())
         {
-            return Err(AppError::validation("backup contains an invalid category color"));
+            return Err(AppError::validation(
+                "backup contains an invalid category color",
+            ));
         }
         if !category_ids.insert(category.id.clone()) {
-            return Err(AppError::validation("backup contains duplicate category ids"));
+            return Err(AppError::validation(
+                "backup contains duplicate category ids",
+            ));
         }
         if !category_names.insert(category.name.to_lowercase()) {
-            return Err(AppError::validation("backup contains duplicate category names"));
+            return Err(AppError::validation(
+                "backup contains duplicate category names",
+            ));
         }
     }
 
@@ -137,11 +143,15 @@ fn validate(conn: &Connection, bundle: &ExportBundle, mode: &str) -> AppResult<(
             return Err(AppError::validation("backup contains duplicate series ids"));
         }
         if dates::parse_date(&item.start_date).is_none() {
-            return Err(AppError::validation("backup contains an invalid series date"));
+            return Err(AppError::validation(
+                "backup contains an invalid series date",
+            ));
         }
         if let Some(end) = item.end_date.as_deref() {
             if dates::parse_date(end).is_none() {
-                return Err(AppError::validation("backup contains an invalid series date"));
+                return Err(AppError::validation(
+                    "backup contains an invalid series date",
+                ));
             }
         }
         category_ref(conn, &category_ids, &item.category_id, mode)?;
@@ -153,7 +163,16 @@ fn validate(conn: &Connection, bundle: &ExportBundle, mode: &str) -> AppResult<(
         if !task_ids.insert(task.id.clone()) {
             return Err(AppError::validation("backup contains duplicate task ids"));
         }
-        if task.title.trim().is_empty() || dates::parse_date(&task.due_date).is_none() {
+        if task.title.trim().is_empty()
+            || match &task.due_date {
+                Some(date) => dates::parse_date(date).is_none(),
+                None => {
+                    bundle.version < 3
+                        || task.due_time.is_some()
+                        || task.recurrence_series_id.is_some()
+                }
+            }
+        {
             return Err(AppError::validation("backup contains an invalid task"));
         }
         if let Some(time) = task.due_time.as_deref() {

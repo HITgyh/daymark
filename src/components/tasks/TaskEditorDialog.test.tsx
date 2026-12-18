@@ -68,6 +68,17 @@ describe("TaskEditorDialog", () => {
     );
   });
 
+  it("clears a task's date and time together", async () => {
+    mocked.updateTask.mockResolvedValue(makeTask({ dueDate: null }));
+    useAppStore.getState().openEditor(makeTask({ dueTime: "10:30" }));
+    render(<TaskEditorDialog />);
+    fireEvent.click(screen.getByRole("button", { name: "No date" }));
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(mocked.updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({ dueDate: null, dueTime: null }),
+    ));
+  });
+
   it("refuses to save without a title", () => {
     useAppStore.getState().openEditor(null);
     render(<TaskEditorDialog />);
